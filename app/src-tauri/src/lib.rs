@@ -608,9 +608,10 @@ async fn download_youtube_track(
                 "--write-subs",
                 "--write-auto-subs",
                 "--sub-langs",
-                "en.*,en",
+                "en",
                 "--sub-format",
                 "vtt/srt/best",
+                "--ignore-errors",
                 "-o",
                 &out_tpl_str,
                 &url,
@@ -673,11 +674,6 @@ async fn download_youtube_track(
             .wait_with_output()
             .map_err(|e| format!("Failed waiting for yt-dlp: {e}"))?;
 
-        if !status.status.success() {
-            let err = String::from_utf8_lossy(&status.stderr);
-            return Err(format!("yt-dlp error: {err}"));
-        }
-
         let mp3_path = if !expected_path.is_empty() && Path::new(&expected_path).exists() {
             PathBuf::from(expected_path)
         } else {
@@ -688,8 +684,16 @@ async fn download_youtube_track(
                 .map(|e| e.path())
                 .filter(|p| p.extension().and_then(|x| x.to_str()) == Some("mp3"))
                 .max_by_key(|p| fs::metadata(p).and_then(|m| m.modified()).ok())
-                .ok_or_else(|| "Downloaded MP3 not found".to_string())?
+                .ok_or_else(|| {
+                    let err = String::from_utf8_lossy(&status.stderr);
+                    format!("yt-dlp error: {err}")
+                })?
         };
+
+        if !status.status.success() && !mp3_path.exists() {
+            let err = String::from_utf8_lossy(&status.stderr);
+            return Err(format!("yt-dlp error: {err}"));
+        }
 
         Ok(read_track(&mp3_path))
     })
