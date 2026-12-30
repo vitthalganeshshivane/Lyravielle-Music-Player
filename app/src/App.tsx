@@ -99,6 +99,7 @@ const SORT_OPTIONS: DropdownOption<SortOrder>[] = [
 
 export function App() {
   const [musicDir, setMusicDir] = useState<string>('');
+  const [downloadDir, setDownloadDir] = useState<string>('');
   const [tracks, setTracks] = useState<TrackInfo[]>([]);
   const [currentTrackId, setCurrentTrackId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -215,15 +216,27 @@ export function App() {
     return list;
   }, [activeTab, favorites, searchQuery, sortOrder, tracks]);
 
-  const loadFolder = useCallback(async (folder: string) => {
+  const loadFolder = useCallback(async (folder: string, extraFolder?: string) => {
     try {
       const scanned = await invoke<TrackInfo[]>('scan_music_folder', {
         folderPath: folder,
       });
+      let merged = scanned;
+      if (extraFolder && extraFolder !== folder) {
+        try {
+          const extra = await invoke<TrackInfo[]>('scan_music_folder', {
+            folderPath: extraFolder,
+          });
+          const seen = new Set(scanned.map((t) => t.id));
+          merged = [...scanned, ...extra.filter((t) => !seen.has(t.id))];
+        } catch {
+          // Ignore if extra folder doesn't exist yet
+        }
+      }
       setMusicDir(folder);
-      setTracks(scanned);
-      if (scanned.length > 0) {
-        setCurrentTrackId((prev) => prev || scanned[0].id);
+      setTracks(merged);
+      if (merged.length > 0) {
+        setCurrentTrackId((prev) => prev || merged[0].id);
       }
     } catch (err) {
       console.error('Failed to scan folder:', err);
@@ -245,9 +258,10 @@ export function App() {
         if (saved.favorites?.length) setFavorites(new Set(saved.favorites));
         if (saved.pins?.length) setPins(saved.pins);
         if (saved.playlists?.length) setPlaylists(saved.playlists);
+        if (saved.downloadDir) setDownloadDir(saved.downloadDir);
         setDataInfo(info);
         setHydrated(true);
-        loadFolder(saved.defaultMusicDir || defaultDir);
+        loadFolder(saved.defaultMusicDir || defaultDir, saved.downloadDir || undefined);
       })
       .catch((err) => {
         console.error(err);
@@ -262,6 +276,7 @@ export function App() {
       invoke('save_app_data', {
         data: {
           defaultMusicDir: musicDir || null,
+          downloadDir: downloadDir || null,
           theme: appTheme,
           lyricStyle,
           bgTheme,
@@ -272,7 +287,7 @@ export function App() {
       }).catch(() => {});
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [appTheme, bgTheme, favorites, hydrated, lyricStyle, musicDir, pins, playlists]);
+  }, [appTheme, bgTheme, downloadDir, favorites, hydrated, lyricStyle, musicDir, pins, playlists]);
 
   useEffect(() => {
     const unlistenPromise = listen<DownloadProgressEvent>(
@@ -498,10 +513,28 @@ export function App() {
         title: 'Choose Music Library Folder',
       });
       if (typeof selected === 'string') {
-        await loadFolder(selected);
+        await loadFolder(selected, downloadDir || undefined);
       }
     } catch (err) {
       console.error('Folder dialog error:', err);
+    }
+  };
+
+  const handlePickDownloadFolder = async () => {
+    try {
+      const selected = await openDialog({
+        directory: true,
+        multiple: false,
+        title: 'Choose YouTube Downloads Folder',
+      });
+      if (typeof selected === 'string') {
+        setDownloadDir(selected);
+        if (musicDir) {
+          await loadFolder(musicDir, selected);
+        }
+      }
+    } catch (err) {
+      console.error('Download folder dialog error:', err);
     }
   };
 
@@ -519,7 +552,8 @@ export function App() {
     setYtError(null);
     setYtModalOpen(false);
     try {
-      const targetDir = musicDir || (await invoke<string>('get_default_music_dir'));
+      const targetDir =
+        downloadDir || musicDir || (await invoke<string>('get_default_music_dir'));
       const newTrack = await invoke<TrackInfo>('download_youtube_track', {
         url,
         outputDir: targetDir,
@@ -1215,11 +1249,16 @@ export function App() {
             ) : activeTab === 'settings' ? (
               <SettingsView
                 defaultMusicDir={musicDir}
+                downloadDir={downloadDir}
                 dataInfo={dataInfo}
                 playlistsCount={playlists.length}
                 pinsCount={pins.length}
                 onChooseDefaultFolder={handlePickFolder}
-                onRescanLibrary={() => musicDir && loadFolder(musicDir)}
+                onChooseDownloadFolder={handlePickDownloadFolder}
+                onResetDownloadFolder={() => setDownloadDir('')}
+                onRescanLibrary={() =>
+                  musicDir && loadFolder(musicDir, downloadDir || undefined)
+                }
                 onOpenDataFolder={() => invoke('open_data_folder').catch(() => {})}
               />
             ) : activeTab === 'artists' || activeTab === 'albums' ? (

@@ -79,6 +79,7 @@ export interface DeveloperProfile {
 
 export interface PersistedAppData {
   defaultMusicDir?: string | null;
+  downloadDir?: string | null;
   theme?: AppTheme | null;
   lyricStyle?: LyricStyleMode | null;
   bgTheme?: BackgroundThemeMode | null;

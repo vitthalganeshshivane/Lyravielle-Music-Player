@@ -63,6 +63,7 @@ pub struct DeveloperProfile {
 #[serde(rename_all = "camelCase")]
 pub struct PersistedAppData {
     pub default_music_dir: Option<String>,
+    pub download_dir: Option<String>,
     pub theme: Option<String>,
     pub lyric_style: Option<String>,
     pub bg_theme: Option<String>,

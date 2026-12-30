@@ -1,26 +1,34 @@
 import React from 'react';
-import { FolderOpen, HardDrive, RefreshCw, ShieldCheck } from 'lucide-react';
+import { CloudDownload, FolderOpen, HardDrive, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { DataFolderInfo } from '../types';
 
 interface SettingsViewProps {
   defaultMusicDir: string;
+  downloadDir: string;
   dataInfo: DataFolderInfo | null;
   playlistsCount: number;
   pinsCount: number;
   onChooseDefaultFolder: () => void;
+  onChooseDownloadFolder: () => void;
+  onResetDownloadFolder: () => void;
   onRescanLibrary: () => void;
   onOpenDataFolder: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   defaultMusicDir,
+  downloadDir,
   dataInfo,
   playlistsCount,
   pinsCount,
   onChooseDefaultFolder,
+  onChooseDownloadFolder,
+  onResetDownloadFolder,
   onRescanLibrary,
   onOpenDataFolder,
 }) => {
+  const effectiveDownloadDir = downloadDir || defaultMusicDir;
+
   return (
     <div className="settings-scroll">
       <div className="settings-group">
@@ -29,8 +37,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div>
             <h3>Default Music Library Folder</h3>
             <p>
-              Lyravielle automatically scans this folder on launch and saves YouTube
-              downloads here.
+              Lyravielle automatically scans this folder on launch to load your songs.
             </p>
           </div>
         </div>
@@ -55,6 +62,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <RefreshCw size={14} />
             <span>Rescan</span>
           </button>
+        </div>
+      </div>
+
+      <div className="settings-group">
+        <div className="settings-group-header">
+          <CloudDownload size={16} />
+          <div>
+            <h3>YouTube Downloads Folder</h3>
+            <p>
+              Choose where newly downloaded MP3s from YouTube to MP3 are saved.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-path-row">
+          <code className="settings-path-box">
+            {effectiveDownloadDir || 'Same as Library Folder'}
+          </code>
+          <button
+            type="button"
+            className="mac-btn-primary"
+            onClick={onChooseDownloadFolder}
+          >
+            <FolderOpen size={14} />
+            <span>Choose Folder</span>
+          </button>
+          {downloadDir && downloadDir !== defaultMusicDir && (
+            <button
+              type="button"
+              className="mac-btn-secondary"
+              onClick={onResetDownloadFolder}
+              title="Use the same folder as your Music Library"
+            >
+              <RotateCcw size={13} />
+              <span>Same as Library</span>
+            </button>
+          )}
         </div>
       </div>
 
