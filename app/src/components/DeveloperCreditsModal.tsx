@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import {
   Check,
   Copy,
+  Disc3,
   ExternalLink,
   Globe,
   Mail,
   MapPin,
-  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -17,15 +17,14 @@ interface DeveloperCreditsModalProps {
 
 const DEVELOPER = {
   fullName: 'Vitthal Ganesh Shivane',
-  initials: 'VS',
   role: 'Full-Stack Developer · TARS Technologies',
   location: 'Nagpur, India',
-  bio: 'MERN & Desktop Engineer crafting scalable web platforms, RESTful APIs, and native-feeling desktop experiences.',
+  bio: 'MERN & Desktop Engineer crafting scalable web platforms, RESTful APIs, and native-feeling desktop software.',
   portfolio: 'https://vitthalganeshshivane.vercel.app',
   github: 'https://github.com/vitthalganeshshivane',
   linkedin: 'https://linkedin.com/in/vitthalganeshshivane',
   email: 'vitthalganeshshivane@gmail.com',
-  stack: ['React', 'TypeScript', 'Node.js', 'MongoDB', 'Tauri', 'Rust'],
+  stack: ['React', 'TypeScript', 'Tauri', 'Rust', 'Node.js', 'MongoDB'],
 };
 
 export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
@@ -46,103 +45,98 @@ export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
   return (
     <div className="mac-modal-backdrop" onClick={onClose}>
       <div
-        className="mac-modal-sheet dev-premium-sheet"
+        className="mac-modal-sheet about-app-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           className="dev-close-float"
           onClick={onClose}
-          aria-label="Close developer credits"
+          aria-label="Close App Info"
         >
           <X size={14} />
         </button>
 
-        {/* Hero Identity Header */}
-        <div className="dev-hero-banner">
-          <div className="dev-monogram">{DEVELOPER.initials}</div>
-          <div className="dev-hero-text">
-            <div className="dev-app-tag">
-              <Sparkles size={11} />
-              <span>Lyravielle v0.1 · Crafted by</span>
-            </div>
-            <h2 className="dev-full-name">{DEVELOPER.fullName}</h2>
-            <p className="dev-role-line">{DEVELOPER.role}</p>
-            <div className="dev-loc-line">
-              <MapPin size={11} />
-              <span>{DEVELOPER.location}</span>
-            </div>
+        {/* Centered Apple-style App Emblem */}
+        <div className="about-app-header">
+          <div className="about-app-squircle">
+            <Disc3 size={30} strokeWidth={1.8} />
           </div>
+          <h2 className="about-app-name">Lyravielle</h2>
+          <span className="about-app-version">Version 0.1.0 · macOS Tahoe Edition</span>
         </div>
 
-        <p className="dev-bio">{DEVELOPER.bio}</p>
+        <div className="about-divider" />
 
-        {/* Tech Stack Chips */}
-        <div className="dev-stack-row">
+        {/* Developer Attribution */}
+        <div className="about-dev-section">
+          <div className="about-dev-kicker">DEVELOPED BY</div>
+          <div className="about-dev-name">{DEVELOPER.fullName}</div>
+          <div className="about-dev-role">{DEVELOPER.role}</div>
+          <div className="about-dev-loc">
+            <MapPin size={11} />
+            <span>{DEVELOPER.location}</span>
+          </div>
+          <p className="about-dev-bio">{DEVELOPER.bio}</p>
+        </div>
+
+        <div className="about-stack-pills">
           {DEVELOPER.stack.map((tech) => (
-            <span key={tech} className="dev-stack-chip">
+            <span key={tech} className="about-stack-pill">
               {tech}
             </span>
           ))}
         </div>
 
-        {/* 2x2 Premium Link Tiles */}
-        <div className="dev-links-grid">
+        {/* Clean Action Rows */}
+        <div className="about-links-box">
           <a
             href={DEVELOPER.github}
             target="_blank"
             rel="noreferrer"
-            className="dev-link-tile"
+            className="about-link-row"
           >
-            <div className="dev-tile-top">
-              <span className="dev-tile-kicker">GitHub</span>
-              <ExternalLink size={12} />
-            </div>
-            <span className="dev-tile-val">@vitthalganeshshivane</span>
+            <span className="about-link-title">GitHub</span>
+            <span className="about-link-url">github.com/vitthalganeshshivane</span>
+            <ExternalLink size={12} />
           </a>
 
           <a
             href={DEVELOPER.linkedin}
             target="_blank"
             rel="noreferrer"
-            className="dev-link-tile"
+            className="about-link-row"
           >
-            <div className="dev-tile-top">
-              <span className="dev-tile-kicker">LinkedIn</span>
-              <ExternalLink size={12} />
-            </div>
-            <span className="dev-tile-val">in/vitthalganeshshivane</span>
+            <span className="about-link-title">LinkedIn</span>
+            <span className="about-link-url">linkedin.com/in/vitthalganeshshivane</span>
+            <ExternalLink size={12} />
           </a>
 
           <a
             href={DEVELOPER.portfolio}
             target="_blank"
             rel="noreferrer"
-            className="dev-link-tile"
+            className="about-link-row"
           >
-            <div className="dev-tile-top">
-              <span className="dev-tile-kicker">Portfolio</span>
-              <Globe size={12} />
-            </div>
-            <span className="dev-tile-val">vitthalganeshshivane.vercel.app</span>
+            <span className="about-link-title">Portfolio</span>
+            <span className="about-link-url">vitthalganeshshivane.vercel.app</span>
+            <Globe size={12} />
           </a>
 
-          <div className="dev-link-tile">
-            <div className="dev-tile-top">
-              <span className="dev-tile-kicker">Email</span>
-              <button
-                type="button"
-                className="dev-copy-btn"
-                onClick={handleCopyEmail}
-                title="Copy email address"
-              >
-                {copied ? <Check size={12} /> : <Copy size={12} />}
-              </button>
-            </div>
-            <a href={`mailto:${DEVELOPER.email}`} className="dev-tile-val dev-mail-link">
+          <div className="about-link-row">
+            <span className="about-link-title">Email</span>
+            <a href={`mailto:${DEVELOPER.email}`} className="about-link-url about-mail">
               <Mail size={11} />
               <span>{DEVELOPER.email}</span>
             </a>
+            <button
+              type="button"
+              className="dev-copy-btn"
+              onClick={handleCopyEmail}
+              title="Copy email"
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+            </button>
           </div>
         </div>
       </div>

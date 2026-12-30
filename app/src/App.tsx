@@ -4,11 +4,13 @@ import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import {
   ArrowUpDown,
+  ChevronRight,
   CloudDownload,
   Disc3,
   FolderOpen,
   Heart,
   Home,
+  Info,
   Library,
   ListMusic,
   ListPlus,
@@ -150,6 +152,15 @@ export function App() {
   const [hydrated, setHydrated] = useState(false);
   const [playlistPickerTrackId, setPlaylistPickerTrackId] = useState<string | null>(null);
   const [creditsOpen, setCreditsOpen] = useState(false);
+  const [openSections, setOpenSections] = useState({
+    library: true,
+    pins: true,
+    playlists: true,
+    import: true,
+  });
+
+  const toggleSection = (key: keyof typeof openSections) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -759,194 +770,249 @@ export function App() {
             />
           </div>
 
-          <div className="sidebar-section">
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'home' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('home')}
-            >
-              <Home size={15} />
-              <span>Home</span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'lyrics' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('lyrics')}
-            >
-              <Mic2 size={15} />
-              <span>Live Lyrics</span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'pins' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('pins')}
-            >
-              <Pin size={15} />
-              <span>Pins</span>
-              {pins.length > 0 && (
-                <span className="sidebar-count">{pins.length}</span>
-              )}
-            </button>
-          </div>
-
-          <div className="sidebar-section">
-            <div className="sidebar-section-label">Library</div>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'library' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('library')}
-            >
-              <Library size={15} />
-              <span>Songs</span>
-              <span className="sidebar-count">{tracks.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'artists' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('artists')}
-            >
-              <UserRound size={15} />
-              <span>Artists</span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'albums' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('albums')}
-            >
-              <Disc3 size={15} />
-              <span>Albums</span>
-            </button>
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'favorites' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('favorites')}
-            >
-              <Heart size={15} />
-              <span>Favorite Songs</span>
-              {favorites.size > 0 && (
-                <span className="sidebar-count">{favorites.size}</span>
-              )}
-            </button>
-          </div>
-
-          <div className="sidebar-section">
-            <div className="sidebar-section-label">Pins</div>
-            {pins.length === 0 ? (
-              <div className="sidebar-empty-hint">Pin songs or playlists</div>
-            ) : (
-              pins.map((pin) => (
-                <div
-                  key={pin.id}
-                  className="sidebar-pin-row"
-                  onClick={() => {
-                    if (pin.kind === 'track') {
-                      const found = tracks.find((t) => t.id === pin.targetId);
-                      if (found) playTrack(found);
-                    } else {
-                      setActivePlaylistId(pin.targetId);
-                      setActiveTab('playlist');
-                    }
-                  }}
-                >
-                  <span className="pin-thumb">
-                    {pin.coverDataUrl ? (
-                      <img src={pin.coverDataUrl} alt={pin.label} />
-                    ) : (
-                      <Pin size={11} />
-                    )}
-                  </span>
-                  <span className="pin-label">{pin.label}</span>
-                  <button
-                    type="button"
-                    className="pin-unpin-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPins((prev) => prev.filter((p) => p.id !== pin.id));
-                    }}
-                    title="Unpin"
-                  >
-                    <X size={11} />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="sidebar-section">
-            <div className="sidebar-section-row">
-              <span className="sidebar-section-label">Playlists</span>
+          <div className="sidebar-nav-scroll">
+            <div className="sidebar-section">
               <button
                 type="button"
-                className="sidebar-add-btn"
-                onClick={() => setCreatingPlaylist((c) => !c)}
-                title="New Playlist"
+                className={`sidebar-nav-item ${activeTab === 'home' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('home')}
               >
-                <Plus size={13} />
+                <Home size={15} />
+                <span>Home</span>
+              </button>
+              <button
+                type="button"
+                className={`sidebar-nav-item ${activeTab === 'lyrics' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('lyrics')}
+              >
+                <Mic2 size={15} />
+                <span>Live Lyrics</span>
+              </button>
+              <button
+                type="button"
+                className={`sidebar-nav-item ${activeTab === 'pins' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('pins')}
+              >
+                <Pin size={15} />
+                <span>Pins</span>
+                {pins.length > 0 && (
+                  <span className="sidebar-count">{pins.length}</span>
+                )}
               </button>
             </div>
 
-            {creatingPlaylist && (
-              <form onSubmit={handleCreatePlaylist} className="sidebar-new-pl-form">
-                <input
-                  type="text"
-                  placeholder="Playlist name..."
-                  value={newPlaylistName}
-                  onChange={(e) => setNewPlaylistName(e.target.value)}
-                  autoFocus
-                />
-              </form>
-            )}
-
-            <button
-              type="button"
-              className={`sidebar-nav-item ${activeTab === 'playlists' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('playlists')}
-            >
-              <ListMusic size={15} />
-              <span>All Playlists</span>
-              <span className="sidebar-count">{playlists.length}</span>
-            </button>
-
-            {playlists.map((pl) => (
+            <div className="sidebar-section">
               <button
-                key={pl.id}
                 type="button"
-                className={`sidebar-nav-item ${
-                  activeTab === 'playlist' && activePlaylistId === pl.id ? 'is-active' : ''
-                }`}
-                onClick={() => {
-                  setActivePlaylistId(pl.id);
-                  setActiveTab('playlist');
-                }}
+                className="sidebar-disclosure-btn"
+                onClick={() => toggleSection('library')}
               >
-                <ListMusic size={15} />
-                <span className="nav-ellipsis">{pl.name}</span>
-                <span className="sidebar-count">{pl.trackIds.length}</span>
+                <span>Library</span>
+                <ChevronRight
+                  size={12}
+                  className={`disclosure-chevron ${openSections.library ? 'is-open' : ''}`}
+                />
               </button>
-            ))}
-          </div>
+              {openSections.library && (
+                <>
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === 'library' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('library')}
+                  >
+                    <Library size={15} />
+                    <span>Songs</span>
+                    <span className="sidebar-count">{tracks.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === 'artists' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('artists')}
+                  >
+                    <UserRound size={15} />
+                    <span>Artists</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === 'albums' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('albums')}
+                  >
+                    <Disc3 size={15} />
+                    <span>Albums</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === 'favorites' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('favorites')}
+                  >
+                    <Heart size={15} />
+                    <span>Favorite Songs</span>
+                    {favorites.size > 0 && (
+                      <span className="sidebar-count">{favorites.size}</span>
+                    )}
+                  </button>
+                </>
+              )}
+            </div>
 
-          <div className="sidebar-section">
-            <div className="sidebar-section-label">Import</div>
-            <button
-              type="button"
-              className="sidebar-nav-item"
-              onClick={() => {
-                setYtError(null);
-                setYtModalOpen(true);
-              }}
-            >
-              <CloudDownload size={15} />
-              <span>YouTube to MP3</span>
-            </button>
-            <button
-              type="button"
-              className="sidebar-nav-item"
-              onClick={handlePickFolder}
-            >
-              <FolderOpen size={15} />
-              <span>Open Folder</span>
-            </button>
+            <div className="sidebar-section">
+              <button
+                type="button"
+                className="sidebar-disclosure-btn"
+                onClick={() => toggleSection('pins')}
+              >
+                <span>Pins</span>
+                <ChevronRight
+                  size={12}
+                  className={`disclosure-chevron ${openSections.pins ? 'is-open' : ''}`}
+                />
+              </button>
+              {openSections.pins &&
+                (pins.length === 0 ? (
+                  <div className="sidebar-empty-hint">Pin songs or playlists</div>
+                ) : (
+                  pins.map((pin) => (
+                    <div
+                      key={pin.id}
+                      className="sidebar-pin-row"
+                      onClick={() => {
+                        if (pin.kind === 'track') {
+                          const found = tracks.find((t) => t.id === pin.targetId);
+                          if (found) playTrack(found);
+                        } else {
+                          setActivePlaylistId(pin.targetId);
+                          setActiveTab('playlist');
+                        }
+                      }}
+                    >
+                      <span className="pin-thumb">
+                        {pin.coverDataUrl ? (
+                          <img src={pin.coverDataUrl} alt={pin.label} />
+                        ) : (
+                          <Pin size={11} />
+                        )}
+                      </span>
+                      <span className="pin-label">{pin.label}</span>
+                      <button
+                        type="button"
+                        className="pin-unpin-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPins((prev) => prev.filter((p) => p.id !== pin.id));
+                        }}
+                        title="Unpin"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ))
+                ))}
+            </div>
+
+            <div className="sidebar-section">
+              <div className="sidebar-section-row">
+                <button
+                  type="button"
+                  className="sidebar-disclosure-btn"
+                  onClick={() => toggleSection('playlists')}
+                >
+                  <span>Playlists</span>
+                  <ChevronRight
+                    size={12}
+                    className={`disclosure-chevron ${openSections.playlists ? 'is-open' : ''}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-add-btn"
+                  onClick={() => setCreatingPlaylist((c) => !c)}
+                  title="New Playlist"
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+
+              {openSections.playlists && (
+                <>
+                  {creatingPlaylist && (
+                    <form onSubmit={handleCreatePlaylist} className="sidebar-new-pl-form">
+                      <input
+                        type="text"
+                        placeholder="Playlist name..."
+                        value={newPlaylistName}
+                        onChange={(e) => setNewPlaylistName(e.target.value)}
+                        autoFocus
+                      />
+                    </form>
+                  )}
+
+                  <button
+                    type="button"
+                    className={`sidebar-nav-item ${activeTab === 'playlists' ? 'is-active' : ''}`}
+                    onClick={() => setActiveTab('playlists')}
+                  >
+                    <ListMusic size={15} />
+                    <span>All Playlists</span>
+                    <span className="sidebar-count">{playlists.length}</span>
+                  </button>
+
+                  {playlists.map((pl) => (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      className={`sidebar-nav-item ${
+                        activeTab === 'playlist' && activePlaylistId === pl.id ? 'is-active' : ''
+                      }`}
+                      onClick={() => {
+                        setActivePlaylistId(pl.id);
+                        setActiveTab('playlist');
+                      }}
+                    >
+                      <ListMusic size={15} />
+                      <span className="nav-ellipsis">{pl.name}</span>
+                      <span className="sidebar-count">{pl.trackIds.length}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+
+            <div className="sidebar-section">
+              <button
+                type="button"
+                className="sidebar-disclosure-btn"
+                onClick={() => toggleSection('import')}
+              >
+                <span>Import</span>
+                <ChevronRight
+                  size={12}
+                  className={`disclosure-chevron ${openSections.import ? 'is-open' : ''}`}
+                />
+              </button>
+              {openSections.import && (
+                <>
+                  <button
+                    type="button"
+                    className="sidebar-nav-item"
+                    onClick={() => {
+                      setYtError(null);
+                      setYtModalOpen(true);
+                    }}
+                  >
+                    <CloudDownload size={15} />
+                    <span>YouTube to MP3</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="sidebar-nav-item"
+                    onClick={handlePickFolder}
+                  >
+                    <FolderOpen size={15} />
+                    <span>Open Folder</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           <div className="sidebar-footer">
@@ -965,15 +1031,11 @@ export function App() {
             </button>
             <button
               type="button"
-              className="sidebar-profile-pill"
+              className="sidebar-nav-item"
               onClick={() => setCreditsOpen(true)}
-              title="About Developer — Vitthal Ganesh Shivane"
             >
-              <span className="profile-pill-avatar">VS</span>
-              <span className="profile-pill-meta">
-                <span className="profile-pill-name">Vitthal Shivane</span>
-                <span className="profile-pill-sub">Developer</span>
-              </span>
+              <Info size={15} />
+              <span>App Info</span>
             </button>
           </div>
         </aside>
