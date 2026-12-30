@@ -4,12 +4,16 @@ import { listen } from '@tauri-apps/api/event';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import {
   ArrowUpDown,
+  CloudDownload,
   Disc3,
   FolderOpen,
+  Heart,
+  Home,
   Library,
   ListMusic,
   Mic2,
   Palette,
+  PanelLeft,
   Pause,
   Play,
   Repeat,
@@ -18,13 +22,14 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
+  SunMoon,
+  UserRound,
   Volume2,
   VolumeX,
-  CloudDownload,
-  PanelLeft,
 } from 'lucide-react';
 import type {
   ActiveTab,
+  AppTheme,
   BackgroundThemeMode,
   DownloadProgressEvent,
   LyricStyleMode,
@@ -41,6 +46,8 @@ import type { DropdownOption } from './components/MacDropdown';
 import { SyncedLyricsView } from './components/SyncedLyricsView';
 import { YouTubeImportModal } from './components/YouTubeImportModal';
 import { DownloadProgressPanel } from './components/DownloadProgressPanel';
+import { HomeView } from './components/HomeView';
+import { CatalogViews } from './components/CatalogViews';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -49,45 +56,23 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+const APP_THEME_OPTIONS: DropdownOption<AppTheme>[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'liquid-glass', label: 'Sheer Glass' },
+];
+
 const LYRIC_STYLE_OPTIONS: DropdownOption<LyricStyleMode>[] = [
-  {
-    value: 'apple-glow',
-    label: 'Apple Glow',
-    description: 'Depth blur & luminous focus',
-  },
-  {
-    value: 'karaoke-sweep',
-    label: 'Karaoke Sweep',
-    description: 'Live word-progress fill',
-  },
-  {
-    value: 'kinetic-spring',
-    label: 'Kinetic Spring',
-    description: 'Bouncy macOS motion pop',
-  },
-  {
-    value: 'minimal-focus',
-    label: 'Minimal Focus',
-    description: 'Crisp studio typography',
-  },
+  { value: 'apple-glow', label: 'Apple Glow' },
+  { value: 'karaoke-sweep', label: 'Karaoke Sweep' },
+  { value: 'kinetic-spring', label: 'Kinetic Spring' },
+  { value: 'minimal-focus', label: 'Minimal Focus' },
 ];
 
 const BG_THEME_OPTIONS: DropdownOption<BackgroundThemeMode>[] = [
-  {
-    value: 'album-mesh',
-    label: 'Album Mesh',
-    description: 'Reactive artwork aura',
-  },
-  {
-    value: 'aurora-pulse',
-    label: 'Aurora Pulse',
-    description: 'Beat-driven glow waves',
-  },
-  {
-    value: 'obsidian-glass',
-    label: 'Obsidian Glass',
-    description: 'Deep macOS dark vibrancy',
-  },
+  { value: 'album-mesh', label: 'Album Mesh' },
+  { value: 'aurora-pulse', label: 'Aurora Pulse' },
+  { value: 'obsidian-glass', label: 'Obsidian Glass' },
 ];
 
 const SORT_OPTIONS: DropdownOption<SortOrder>[] = [
@@ -108,17 +93,31 @@ export function App() {
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('lyrics');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [appTheme, setAppTheme] = useState<AppTheme>(() => {
+    const saved = localStorage.getItem('lyravielle_theme');
+    return saved === 'light' || saved === 'dark' || saved === 'liquid-glass'
+      ? saved
+      : 'light';
+  });
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('lyravielle_favorites');
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('title');
   const [lyricStyle, setLyricStyle] = useState<LyricStyleMode>('apple-glow');
   const [bgTheme, setBgTheme] = useState<BackgroundThemeMode>('album-mesh');
   const [syncOffset, setSyncOffset] = useState(0);
   const [palette, setPalette] = useState<ThemePalette>({
-    primary: 'rgb(250, 36, 60)',
+    primary: 'rgb(250, 45, 72)',
     secondary: 'rgb(118, 52, 235)',
     tertiary: 'rgb(24, 96, 198)',
-    accent: '#fa243c',
+    accent: '#fa2d48',
   });
   const [energy, setEnergy] = useState(0);
   const [ytModalOpen, setYtModalOpen] = useState(false);
@@ -135,6 +134,20 @@ export function App() {
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const rafRef = useRef<number | null>(null);
 
+  useEffect(() => {
+    localStorage.setItem('lyravielle_theme', appTheme);
+  }, [appTheme]);
+
+  const toggleFavorite = useCallback((trackId: string) => {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (next.has(trackId)) next.delete(trackId);
+      else next.add(trackId);
+      localStorage.setItem('lyravielle_favorites', JSON.stringify(Array.from(next)));
+      return next;
+    });
+  }, []);
+
   const currentTrack = useMemo(
     () => tracks.find((t) => t.id === currentTrackId) || null,
     [tracks, currentTrackId]
@@ -147,14 +160,18 @@ export function App() {
 
   const filteredTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = q
-      ? tracks.filter(
-          (t) =>
-            t.title.toLowerCase().includes(q) ||
-            t.artist.toLowerCase().includes(q) ||
-            t.album.toLowerCase().includes(q)
-        )
+    let list = activeTab === 'favorites'
+      ? tracks.filter((t) => favorites.has(t.id))
       : [...tracks];
+
+    if (q) {
+      list = list.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.artist.toLowerCase().includes(q) ||
+          t.album.toLowerCase().includes(q)
+      );
+    }
 
     list.sort((a, b) => {
       if (sortOrder === 'artist') return a.artist.localeCompare(b.artist);
@@ -162,7 +179,7 @@ export function App() {
       return a.title.localeCompare(b.title);
     });
     return list;
-  }, [tracks, searchQuery, sortOrder]);
+  }, [activeTab, favorites, searchQuery, sortOrder, tracks]);
 
   const loadFolder = useCallback(async (folder: string) => {
     try {
@@ -188,22 +205,19 @@ export function App() {
   useEffect(() => {
     const unlistenPromise = listen<DownloadProgressEvent>(
       'yt-download-progress',
-      (event) => {
-        setDlProgress(event.payload);
-      }
+      (event) => setDlProgress(event.payload)
     );
     return () => {
       unlistenPromise.then((unlisten) => unlisten());
     };
   }, []);
 
-  // Extract dynamic album art palette whenever current track changes
   useEffect(() => {
     extractPaletteFromImage(currentTrack?.coverDataUrl).then(setPalette);
     setSyncOffset(0);
   }, [currentTrack?.id, currentTrack?.coverDataUrl]);
 
-  // Auto-fetch synced lyrics from LRCLIB when playing a track without lyrics
+  // Auto-fetch synced lyrics from LRCLIB when selecting a track without lyrics
   useEffect(() => {
     if (!currentTrack || currentTrack.lyricsRaw) return;
     let cancelled = false;
@@ -231,12 +245,14 @@ export function App() {
     };
   }, [currentTrack?.id]);
 
-  // Setup Web Audio Analyser for smooth visualizer + ambient energy
   const ensureAudioAnalyser = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || sourceNodeRef.current) return;
     try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       const ctx = new Ctx();
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
@@ -248,7 +264,7 @@ export function App() {
       analyserRef.current = analyser;
       sourceNodeRef.current = src;
     } catch {
-      // Fallback if audio context cannot attach
+      // Fallback
     }
   }, []);
 
@@ -279,7 +295,6 @@ export function App() {
       if (!hasSignal) {
         setEnergy(0.35 + Math.sin(phase) * 0.15);
       }
-
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -289,7 +304,6 @@ export function App() {
     };
   }, [isPlaying]);
 
-  // Load new audio src when currentTrack changes
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
@@ -345,7 +359,6 @@ export function App() {
       }
       setCurrentTrackId(track.id);
       setIsPlaying(true);
-      // Audio element src updates in useEffect; trigger play once loaded
       setTimeout(() => {
         audioRef.current?.play().catch(() => {});
       }, 60);
@@ -385,7 +398,6 @@ export function App() {
     setCurrentTime(time);
   }, []);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -399,7 +411,7 @@ export function App() {
       } else if (e.code === 'ArrowLeft') {
         handleSeek(Math.max(0, currentTime - 5));
       } else if (e.key.toLowerCase() === 'l') {
-        setActiveTab((prev) => (prev === 'lyrics' ? 'library' : 'lyrics'));
+        setActiveTab((prev) => (prev === 'lyrics' ? 'home' : 'lyrics'));
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -482,10 +494,21 @@ export function App() {
   };
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const isCurrentFav = currentTrack ? favorites.has(currentTrack.id) : false;
+
+  const pageTitleMap: Record<ActiveTab, string> = {
+    home: 'Home',
+    lyrics: 'Live Lyrics',
+    library: 'Songs',
+    artists: 'Artists',
+    albums: 'Albums',
+    favorites: 'Favorite Songs',
+  };
 
   return (
     <div
-      className="lyravielle-shell"
+      className={`lyravielle-shell theme-${appTheme}`}
+      data-theme={appTheme}
       style={{ '--accent': palette.accent } as React.CSSProperties}
     >
       <AnimatedBackground
@@ -499,7 +522,9 @@ export function App() {
         ref={audioRef}
         crossOrigin="anonymous"
         onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
-        onLoadedMetadata={() => setDuration(audioRef.current?.duration || currentTrack?.duration || 0)}
+        onLoadedMetadata={() =>
+          setDuration(audioRef.current?.duration || currentTrack?.duration || 0)
+        }
         onEnded={() => {
           if (repeat && audioRef.current) {
             audioRef.current.currentTime = 0;
@@ -510,9 +535,8 @@ export function App() {
         }}
       />
 
-      {/* Full-Height Split Layout (True macOS Music SplitView) */}
       <div className="mac-split-root">
-        {/* Full-Height Left Source Sidebar */}
+        {/* Left macOS Tahoe Sidebar */}
         <aside className={`mac-sidebar ${sidebarOpen ? 'is-open' : 'is-collapsed'}`}>
           <div className="sidebar-top-bar" data-tauri-drag-region>
             <TrafficLights />
@@ -532,12 +556,24 @@ export function App() {
               type="text"
               placeholder="Search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (activeTab === 'home' && e.target.value.trim()) {
+                  setActiveTab('library');
+                }
+              }}
             />
           </div>
 
           <div className="sidebar-section">
-            <div className="sidebar-section-label">Lyravielle</div>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'home' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('home')}
+            >
+              <Home size={15} />
+              <span>Home</span>
+            </button>
             <button
               type="button"
               className={`sidebar-nav-item ${activeTab === 'lyrics' ? 'is-active' : ''}`}
@@ -546,6 +582,10 @@ export function App() {
               <Mic2 size={15} />
               <span>Live Lyrics</span>
             </button>
+          </div>
+
+          <div className="sidebar-section">
+            <div className="sidebar-section-label">Library</div>
             <button
               type="button"
               className={`sidebar-nav-item ${activeTab === 'library' ? 'is-active' : ''}`}
@@ -555,10 +595,37 @@ export function App() {
               <span>Songs</span>
               <span className="sidebar-count">{tracks.length}</span>
             </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'artists' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('artists')}
+            >
+              <UserRound size={15} />
+              <span>Artists</span>
+            </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'albums' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('albums')}
+            >
+              <Disc3 size={15} />
+              <span>Albums</span>
+            </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'favorites' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('favorites')}
+            >
+              <Heart size={15} />
+              <span>Favorite Songs</span>
+              {favorites.size > 0 && (
+                <span className="sidebar-count">{favorites.size}</span>
+              )}
+            </button>
           </div>
 
           <div className="sidebar-section">
-            <div className="sidebar-section-label">Library</div>
+            <div className="sidebar-section-label">Import</div>
             <button
               type="button"
               className="sidebar-nav-item"
@@ -588,12 +655,13 @@ export function App() {
           </div>
         </aside>
 
-        {/* Right Content Column: Top Player Bar + Viewport */}
+        {/* Right Main Content Column */}
         <div className="mac-content-column">
-          <header className="mac-toolbar" data-tauri-drag-region>
-            <div className="toolbar-left" data-tauri-drag-region>
+          {/* Clean Top Window Header (Title + Theme/Style Menus) */}
+          <header className="tahoe-top-bar" data-tauri-drag-region>
+            <div className="tahoe-bar-left" data-tauri-drag-region>
               {!sidebarOpen && (
-                <div className="collapsed-window-controls" data-tauri-drag-region>
+                <div className="collapsed-window-controls">
                   <TrafficLights />
                   <button
                     type="button"
@@ -605,8 +673,212 @@ export function App() {
                   </button>
                 </div>
               )}
+              {activeTab !== 'lyrics' && (
+                <h1 className="tahoe-page-title">{pageTitleMap[activeTab]}</h1>
+              )}
+            </div>
 
-              <div className="mac-transport">
+            <div className="tahoe-bar-right">
+              {(activeTab === 'library' || activeTab === 'favorites') && (
+                <MacDropdown
+                  value={sortOrder}
+                  options={SORT_OPTIONS}
+                  onChange={setSortOrder}
+                  label="Sort"
+                  icon={<ArrowUpDown size={12} />}
+                />
+              )}
+
+              <MacDropdown
+                value={appTheme}
+                options={APP_THEME_OPTIONS}
+                onChange={setAppTheme}
+                label="Theme"
+                icon={<SunMoon size={12} />}
+              />
+
+              {activeTab === 'lyrics' && (
+                <>
+                  <MacDropdown
+                    value={lyricStyle}
+                    options={LYRIC_STYLE_OPTIONS}
+                    onChange={setLyricStyle}
+                    label="Lyrics"
+                    icon={<Sparkles size={12} />}
+                    compact
+                  />
+                  <MacDropdown
+                    value={bgTheme}
+                    options={BG_THEME_OPTIONS}
+                    onChange={setBgTheme}
+                    label="Backdrop"
+                    icon={<Palette size={12} />}
+                    compact
+                  />
+                </>
+              )}
+
+              <button
+                type="button"
+                className="mac-btn-primary"
+                onClick={() => {
+                  setYtError(null);
+                  setYtModalOpen(true);
+                }}
+              >
+                <CloudDownload size={14} />
+                <span>Import</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Main Viewport */}
+          <main className="mac-main-stage">
+            {activeTab === 'home' ? (
+              <HomeView
+                tracks={tracks}
+                currentTrackId={currentTrackId}
+                isPlaying={isPlaying}
+                favorites={favorites}
+                onPlayTrack={playTrack}
+                onToggleFavorite={toggleFavorite}
+                onNavigate={(tab) => setActiveTab(tab)}
+              />
+            ) : activeTab === 'lyrics' ? (
+              <SyncedLyricsView
+                track={currentTrack}
+                lines={parsedLyrics.lines}
+                isSynced={parsedLyrics.isSynced}
+                currentTime={currentTime}
+                isPlaying={isPlaying}
+                lyricStyle={lyricStyle}
+                syncOffset={syncOffset}
+                onChangeOffset={(delta, reset) =>
+                  setSyncOffset((prev) =>
+                    reset ? 0 : Number((prev + delta).toFixed(2))
+                  )
+                }
+                onSeek={handleSeek}
+                onFetchOnlineLyrics={handleFetchOnlineLyrics}
+                isFetchingLyrics={isFetchingLyrics}
+              />
+            ) : activeTab === 'artists' || activeTab === 'albums' ? (
+              <CatalogViews
+                mode={activeTab}
+                tracks={tracks}
+                onPlayTrack={playTrack}
+              />
+            ) : (
+              <div className="library-stage">
+                {filteredTracks.length === 0 ? (
+                  <div className="lyrics-empty-stage">
+                    <Disc3 size={38} />
+                    <h3>
+                      {activeTab === 'favorites'
+                        ? 'No Favorite Songs Yet'
+                        : 'No Songs Found'}
+                    </h3>
+                    <p>
+                      {activeTab === 'favorites'
+                        ? 'Click the heart icon on any song to add it here.'
+                        : 'Import a YouTube link or open a folder with MP3s.'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="library-table">
+                    <div className="library-table-head">
+                      <span>#</span>
+                      <span>Title</span>
+                      <span>Album</span>
+                      <span>Lyrics</span>
+                      <span>Time</span>
+                    </div>
+                    <div className="library-table-body">
+                      {filteredTracks.map((track, idx) => {
+                        const isCurrent = track.id === currentTrackId;
+                        const isFav = favorites.has(track.id);
+                        return (
+                          <div
+                            key={track.id}
+                            className={`library-row ${isCurrent ? 'is-current' : ''}`}
+                            onClick={() => playTrack(track)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => e.key === 'Enter' && playTrack(track)}
+                          >
+                            <span className="row-index">
+                              {isCurrent && isPlaying ? (
+                                <span className="eq-mini">
+                                  <i />
+                                  <i />
+                                  <i />
+                                </span>
+                              ) : (
+                                idx + 1
+                              )}
+                            </span>
+                            <span className="row-title-cell">
+                              <span className="row-cover">
+                                {track.coverDataUrl ? (
+                                  <img src={track.coverDataUrl} alt={track.title} />
+                                ) : (
+                                  <Disc3 size={16} />
+                                )}
+                              </span>
+                              <span className="row-title-meta">
+                                <span className="row-title">{track.title}</span>
+                                <span className="row-artist">{track.artist}</span>
+                              </span>
+                            </span>
+                            <span className="row-album">{track.album}</span>
+                            <span className="row-lyrics-badge">
+                              {track.lyricsFormat === 'lrc' ? (
+                                <span className="badge-synced">Synced</span>
+                              ) : track.lyricsRaw ? (
+                                <span className="badge-captions">Captions</span>
+                              ) : (
+                                <span className="badge-none">—</span>
+                              )}
+                            </span>
+                            <span className="row-duration-cell">
+                              <button
+                                type="button"
+                                className={`compact-fav-btn ${isFav ? 'is-fav' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleFavorite(track.id);
+                                }}
+                                title="Favorite"
+                              >
+                                <Heart
+                                  size={13}
+                                  fill={isFav ? 'currentColor' : 'none'}
+                                />
+                              </button>
+                              <span className="row-duration">
+                                {formatTime(track.duration)}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                      <div className="bottom-capsule-spacer" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* Floating macOS Tahoe Liquid Glass Bottom Player Capsule */}
+          <div
+            className="liquid-capsule-dock"
+            onMouseEnter={() => setHoverScrub(true)}
+            onMouseLeave={() => setHoverScrub(false)}
+          >
+            <div className="liquid-player-capsule">
+              {/* Left Transport Controls */}
+              <div className="capsule-transport">
                 <button
                   type="button"
                   className={`transport-btn subtle ${shuffle ? 'is-accent' : ''}`}
@@ -630,9 +902,9 @@ export function App() {
                   title={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isPlaying ? (
-                    <Pause size={17} fill="currentColor" />
+                    <Pause size={16} fill="currentColor" />
                   ) : (
-                    <Play size={17} fill="currentColor" className="play-icon-offset" />
+                    <Play size={16} fill="currentColor" className="play-icon-offset" />
                   )}
                 </button>
                 <button
@@ -652,229 +924,107 @@ export function App() {
                   <Repeat size={13} />
                 </button>
               </div>
-            </div>
 
-            {/* Authentic Apple Music Center LCD Deck */}
-            <div
-              className="mac-lcd-deck"
-              onMouseEnter={() => setHoverScrub(true)}
-              onMouseLeave={() => setHoverScrub(false)}
-            >
-              <div className="lcd-art">
-                {currentTrack?.coverDataUrl ? (
-                  <img src={currentTrack.coverDataUrl} alt={currentTrack.title} />
-                ) : (
-                  <Disc3 size={16} />
-                )}
-              </div>
-              <div className="lcd-body">
-                <div className="lcd-title">
-                  {currentTrack ? currentTrack.title : 'Lyravielle'}
-                </div>
-                <div className="lcd-subtitle">
-                  {currentTrack
-                    ? `${currentTrack.artist}${currentTrack.album && currentTrack.album !== 'Single' ? ` — ${currentTrack.album}` : ''}`
-                    : 'Not Playing'}
-                </div>
-                <span className={`lcd-time-left ${hoverScrub ? 'is-visible' : ''}`}>
-                  {formatTime(currentTime)}
-                </span>
-                <span className={`lcd-time-right ${hoverScrub ? 'is-visible' : ''}`}>
-                  -{formatTime(Math.max(0, duration - currentTime))}
-                </span>
-                <div className="lcd-scrub-track">
-                  <div
-                    className="lcd-scrub-fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || 100}
-                  step={0.1}
-                  value={currentTime}
-                  onChange={(e) => handleSeek(Number(e.target.value))}
-                  className="lcd-scrub-input"
-                  aria-label="Seek"
-                />
-              </div>
-            </div>
-
-            {/* Right Volume + Native-Style Menus + Lyrics Toggle */}
-            <div className="toolbar-right">
-              <div className="volume-control">
-                <button
-                  type="button"
-                  className="toolbar-icon-btn"
-                  onClick={() => setIsMuted((m) => !m)}
-                  title={isMuted ? 'Unmute' : 'Mute'}
+              {/* Center Track LCD + Scrub */}
+              <div className="capsule-center">
+                <div
+                  className="capsule-art"
+                  onClick={() => setActiveTab('lyrics')}
+                  title="Open Live Lyrics"
                 >
-                  {isMuted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={isMuted ? 0 : volume}
-                  onChange={(e) => {
-                    setIsMuted(false);
-                    setVolume(Number(e.target.value));
-                  }}
-                  className="mac-volume-slider"
-                  aria-label="Volume"
-                />
+                  {currentTrack?.coverDataUrl ? (
+                    <img src={currentTrack.coverDataUrl} alt={currentTrack.title} />
+                  ) : (
+                    <Disc3 size={16} />
+                  )}
+                </div>
+                <div className="capsule-meta">
+                  <div className="capsule-title-row">
+                    <span className="capsule-title">
+                      {currentTrack ? currentTrack.title : 'Lyravielle'}
+                    </span>
+                    <span className={`capsule-time ${hoverScrub ? 'is-visible' : ''}`}>
+                      {formatTime(currentTime)} / {formatTime(duration)}
+                    </span>
+                  </div>
+                  <div className="capsule-subtitle">
+                    {currentTrack ? currentTrack.artist : 'Ready to play'}
+                  </div>
+                  <div className="capsule-scrub-wrap">
+                    <div className="capsule-scrub-track">
+                      <div
+                        className="capsule-scrub-fill"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={duration || 100}
+                      step={0.1}
+                      value={currentTime}
+                      onChange={(e) => handleSeek(Number(e.target.value))}
+                      className="capsule-scrub-input"
+                      aria-label="Seek"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <MacDropdown
-                value={lyricStyle}
-                options={LYRIC_STYLE_OPTIONS}
-                onChange={setLyricStyle}
-                label="Lyrics"
-                icon={<Sparkles size={13} />}
-                compact
-              />
-
-              <MacDropdown
-                value={bgTheme}
-                options={BG_THEME_OPTIONS}
-                onChange={setBgTheme}
-                label="Backdrop"
-                icon={<Palette size={13} />}
-                compact
-              />
-
-              <button
-                type="button"
-                className={`toolbar-icon-btn ${
-                  activeTab === 'lyrics' ? 'is-active-macos' : ''
-                }`}
-                onClick={() =>
-                  setActiveTab((prev) => (prev === 'lyrics' ? 'library' : 'lyrics'))
-                }
-                title="Toggle Live Lyrics (L)"
-              >
-                <Mic2 size={15} />
-              </button>
-            </div>
-          </header>
-
-          {/* Main Content Viewport */}
-          <main className="mac-main-stage">
-            {activeTab === 'lyrics' ? (
-              <SyncedLyricsView
-                track={currentTrack}
-                lines={parsedLyrics.lines}
-                isSynced={parsedLyrics.isSynced}
-                currentTime={currentTime}
-                isPlaying={isPlaying}
-                lyricStyle={lyricStyle}
-                syncOffset={syncOffset}
-                onChangeOffset={(delta, reset) =>
-                  setSyncOffset((prev) => (reset ? 0 : Number((prev + delta).toFixed(2))))
-                }
-                onSeek={handleSeek}
-                onFetchOnlineLyrics={handleFetchOnlineLyrics}
-                isFetchingLyrics={isFetchingLyrics}
-              />
-            ) : (
-            <div className="library-stage">
-              <div className="library-header">
-                <div>
-                  <h1>Songs</h1>
-                  <p>
-                    {filteredTracks.length} {filteredTracks.length === 1 ? 'track' : 'tracks'} in library
-                  </p>
-                </div>
-                <div className="library-header-actions">
-                  <MacDropdown
-                    value={sortOrder}
-                    options={SORT_OPTIONS}
-                    onChange={setSortOrder}
-                    label="Sort"
-                    icon={<ArrowUpDown size={13} />}
-                  />
+              {/* Right Volume, Favorite & Lyrics */}
+              <div className="capsule-right">
+                {currentTrack && (
                   <button
                     type="button"
-                    className="mac-btn-primary"
-                    onClick={() => setYtModalOpen(true)}
+                    className={`toolbar-icon-btn ${isCurrentFav ? 'is-fav-active' : ''}`}
+                    onClick={() => toggleFavorite(currentTrack.id)}
+                    title="Favorite"
                   >
-                    <CloudDownload size={15} />
-                    <span>Import YouTube</span>
+                    <Heart size={14} fill={isCurrentFav ? 'currentColor' : 'none'} />
                   </button>
+                )}
+                <div className="volume-control">
+                  <button
+                    type="button"
+                    className="toolbar-icon-btn"
+                    onClick={() => setIsMuted((m) => !m)}
+                    title={isMuted ? 'Unmute' : 'Mute'}
+                  >
+                    {isMuted || volume === 0 ? (
+                      <VolumeX size={14} />
+                    ) : (
+                      <Volume2 size={14} />
+                    )}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={isMuted ? 0 : volume}
+                    onChange={(e) => {
+                      setIsMuted(false);
+                      setVolume(Number(e.target.value));
+                    }}
+                    className="mac-volume-slider"
+                    aria-label="Volume"
+                  />
                 </div>
+                <button
+                  type="button"
+                  className={`toolbar-icon-btn ${
+                    activeTab === 'lyrics' ? 'is-active-macos' : ''
+                  }`}
+                  onClick={() =>
+                    setActiveTab((prev) => (prev === 'lyrics' ? 'home' : 'lyrics'))
+                  }
+                  title="Toggle Live Lyrics (L)"
+                >
+                  <Mic2 size={15} />
+                </button>
               </div>
-
-              {filteredTracks.length === 0 ? (
-                <div className="library-empty">
-                  <Disc3 size={40} />
-                  <h3>No songs found</h3>
-                  <p>Import a YouTube link or open a folder containing MP3, FLAC, or M4A tracks.</p>
-                </div>
-              ) : (
-                <div className="library-table">
-                  <div className="library-table-head">
-                    <span>#</span>
-                    <span>Title</span>
-                    <span>Album</span>
-                    <span>Lyrics</span>
-                    <span>Time</span>
-                  </div>
-                  <div className="library-table-body">
-                    {filteredTracks.map((track, idx) => {
-                      const isCurrent = track.id === currentTrackId;
-                      return (
-                        <button
-                          key={track.id}
-                          type="button"
-                          className={`library-row ${isCurrent ? 'is-current' : ''}`}
-                          onClick={() => playTrack(track)}
-                        >
-                          <span className="row-index">
-                            {isCurrent && isPlaying ? (
-                              <span className="eq-mini">
-                                <i />
-                                <i />
-                                <i />
-                              </span>
-                            ) : (
-                              idx + 1
-                            )}
-                          </span>
-                          <span className="row-title-cell">
-                            <span className="row-cover">
-                              {track.coverDataUrl ? (
-                                <img src={track.coverDataUrl} alt={track.title} />
-                              ) : (
-                                <Disc3 size={18} />
-                              )}
-                            </span>
-                            <span className="row-title-meta">
-                              <span className="row-title">{track.title}</span>
-                              <span className="row-artist">{track.artist}</span>
-                            </span>
-                          </span>
-                          <span className="row-album">{track.album}</span>
-                          <span className="row-lyrics-badge">
-                            {track.lyricsFormat === 'lrc' ? (
-                              <span className="badge-synced">Synced</span>
-                            ) : track.lyricsRaw ? (
-                              <span className="badge-captions">Captions</span>
-                            ) : (
-                              <span className="badge-none">—</span>
-                            )}
-                          </span>
-                          <span className="row-duration">{formatTime(track.duration)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
-            )}
-          </main>
+          </div>
         </div>
       </div>
 

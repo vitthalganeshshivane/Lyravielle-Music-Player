@@ -14,17 +14,19 @@ export interface TrackInfo {
 }
 
 export interface LyricWord {
-  time: number; // seconds
+  time: number;
   text: string;
 }
 
 export interface LyricLine {
   id: string;
-  time: number; // start time in seconds
+  time: number;
   endTime?: number;
   text: string;
   words?: LyricWord[];
 }
+
+export type AppTheme = 'light' | 'dark' | 'liquid-glass';
 
 export type LyricStyleMode =
   | 'apple-glow'
@@ -39,7 +41,13 @@ export type BackgroundThemeMode =
 
 export type SortOrder = 'title' | 'artist' | 'duration';
 
-export type ActiveTab = 'library' | 'lyrics';
+export type ActiveTab =
+  | 'home'
+  | 'lyrics'
+  | 'library'
+  | 'artists'
+  | 'albums'
+  | 'favorites';
 
 export interface DownloadProgressEvent {
   stage: string;
