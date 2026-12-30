@@ -1,185 +1,150 @@
 import React, { useState } from 'react';
-import { Code2, ExternalLink, Mail, Pencil, Sparkles, X } from 'lucide-react';
-import type { DeveloperProfile } from '../types';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Globe,
+  Mail,
+  MapPin,
+  Sparkles,
+  X,
+} from 'lucide-react';
 
 interface DeveloperCreditsModalProps {
   isOpen: boolean;
-  profile: DeveloperProfile;
-  onSave: (next: DeveloperProfile) => void;
   onClose: () => void;
 }
 
+const DEVELOPER = {
+  fullName: 'Vitthal Ganesh Shivane',
+  initials: 'VS',
+  role: 'Full-Stack Developer · TARS Technologies',
+  location: 'Nagpur, India',
+  bio: 'MERN & Desktop Engineer crafting scalable web platforms, RESTful APIs, and native-feeling desktop experiences.',
+  portfolio: 'https://vitthalganeshshivane.vercel.app',
+  github: 'https://github.com/vitthalganeshshivane',
+  linkedin: 'https://linkedin.com/in/vitthalganeshshivane',
+  email: 'vitthalganeshshivane@gmail.com',
+  stack: ['React', 'TypeScript', 'Node.js', 'MongoDB', 'Tauri', 'Rust'],
+};
+
 export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
   isOpen,
-  profile,
-  onSave,
   onClose,
 }) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<DeveloperProfile>(profile);
+  const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSave(draft);
-    setIsEditing(false);
+  const handleCopyEmail = () => {
+    navigator.clipboard.writeText(DEVELOPER.email).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
   };
 
   return (
     <div className="mac-modal-backdrop" onClick={onClose}>
       <div
-        className="mac-modal-sheet credits-sheet"
+        className="mac-modal-sheet dev-premium-sheet"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mac-modal-header">
-          <div className="mac-modal-title-group">
-            <div className="mac-modal-badge">
-              <Sparkles size={15} />
+        <button
+          type="button"
+          className="dev-close-float"
+          onClick={onClose}
+          aria-label="Close developer credits"
+        >
+          <X size={14} />
+        </button>
+
+        {/* Hero Identity Header */}
+        <div className="dev-hero-banner">
+          <div className="dev-monogram">{DEVELOPER.initials}</div>
+          <div className="dev-hero-text">
+            <div className="dev-app-tag">
+              <Sparkles size={11} />
+              <span>Lyravielle v0.1 · Crafted by</span>
             </div>
-            <div>
-              <h3>Lyravielle · Developer Credits</h3>
-              <p>Built with React, TypeScript &amp; Tauri</p>
+            <h2 className="dev-full-name">{DEVELOPER.fullName}</h2>
+            <p className="dev-role-line">{DEVELOPER.role}</p>
+            <div className="dev-loc-line">
+              <MapPin size={11} />
+              <span>{DEVELOPER.location}</span>
             </div>
-          </div>
-          <div className="credits-header-actions">
-            <button
-              type="button"
-              className="mac-icon-btn"
-              onClick={() => {
-                setDraft(profile);
-                setIsEditing((v) => !v);
-              }}
-              title="Edit Developer Info"
-            >
-              <Pencil size={13} />
-            </button>
-            <button
-              type="button"
-              className="mac-icon-btn"
-              onClick={onClose}
-              aria-label="Close credits"
-            >
-              <X size={15} />
-            </button>
           </div>
         </div>
 
-        {isEditing ? (
-          <form onSubmit={handleSave} className="mac-modal-form">
-            <div className="credits-edit-grid">
-              <label className="credits-field">
-                <span>Full Name</span>
-                <input
-                  type="text"
-                  value={draft.fullName}
-                  onChange={(e) => setDraft({ ...draft, fullName: e.target.value })}
-                  placeholder="Your Full Name"
-                  required
-                />
-              </label>
-              <label className="credits-field">
-                <span>Role / Title</span>
-                <input
-                  type="text"
-                  value={draft.role}
-                  onChange={(e) => setDraft({ ...draft, role: e.target.value })}
-                  placeholder="Creator & Lead Developer"
-                />
-              </label>
-              <label className="credits-field">
-                <span>GitHub URL</span>
-                <input
-                  type="url"
-                  value={draft.github}
-                  onChange={(e) => setDraft({ ...draft, github: e.target.value })}
-                  placeholder="https://github.com/username"
-                />
-              </label>
-              <label className="credits-field">
-                <span>LinkedIn URL</span>
-                <input
-                  type="url"
-                  value={draft.linkedin}
-                  onChange={(e) => setDraft({ ...draft, linkedin: e.target.value })}
-                  placeholder="https://linkedin.com/in/username"
-                />
-              </label>
-              <label className="credits-field">
-                <span>Email</span>
-                <input
-                  type="email"
-                  value={draft.email}
-                  onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-                  placeholder="you@example.com"
-                />
-              </label>
+        <p className="dev-bio">{DEVELOPER.bio}</p>
+
+        {/* Tech Stack Chips */}
+        <div className="dev-stack-row">
+          {DEVELOPER.stack.map((tech) => (
+            <span key={tech} className="dev-stack-chip">
+              {tech}
+            </span>
+          ))}
+        </div>
+
+        {/* 2x2 Premium Link Tiles */}
+        <div className="dev-links-grid">
+          <a
+            href={DEVELOPER.github}
+            target="_blank"
+            rel="noreferrer"
+            className="dev-link-tile"
+          >
+            <div className="dev-tile-top">
+              <span className="dev-tile-kicker">GitHub</span>
+              <ExternalLink size={12} />
             </div>
-            <div className="mac-modal-actions">
+            <span className="dev-tile-val">@vitthalganeshshivane</span>
+          </a>
+
+          <a
+            href={DEVELOPER.linkedin}
+            target="_blank"
+            rel="noreferrer"
+            className="dev-link-tile"
+          >
+            <div className="dev-tile-top">
+              <span className="dev-tile-kicker">LinkedIn</span>
+              <ExternalLink size={12} />
+            </div>
+            <span className="dev-tile-val">in/vitthalganeshshivane</span>
+          </a>
+
+          <a
+            href={DEVELOPER.portfolio}
+            target="_blank"
+            rel="noreferrer"
+            className="dev-link-tile"
+          >
+            <div className="dev-tile-top">
+              <span className="dev-tile-kicker">Portfolio</span>
+              <Globe size={12} />
+            </div>
+            <span className="dev-tile-val">vitthalganeshshivane.vercel.app</span>
+          </a>
+
+          <div className="dev-link-tile">
+            <div className="dev-tile-top">
+              <span className="dev-tile-kicker">Email</span>
               <button
                 type="button"
-                className="mac-btn-secondary"
-                onClick={() => setIsEditing(false)}
+                className="dev-copy-btn"
+                onClick={handleCopyEmail}
+                title="Copy email address"
               >
-                Cancel
-              </button>
-              <button type="submit" className="mac-btn-primary">
-                Save Credits
+                {copied ? <Check size={12} /> : <Copy size={12} />}
               </button>
             </div>
-          </form>
-        ) : (
-          <div className="credits-card-body">
-            <div className="credits-identity">
-              <div className="credits-avatar">
-                <Code2 size={22} />
-              </div>
-              <div>
-                <div className="credits-name">{profile.fullName}</div>
-                <div className="credits-role">{profile.role}</div>
-              </div>
-            </div>
-
-            <div className="credits-links-list">
-              <a
-                href={profile.github || '#'}
-                target="_blank"
-                rel="noreferrer"
-                className="credits-link-row"
-              >
-                <span className="credits-link-label">GitHub</span>
-                <span className="credits-link-val">
-                  {profile.github || 'Click pencil icon to add GitHub'}
-                </span>
-                <ExternalLink size={13} />
-              </a>
-
-              <a
-                href={profile.linkedin || '#'}
-                target="_blank"
-                rel="noreferrer"
-                className="credits-link-row"
-              >
-                <span className="credits-link-label">LinkedIn</span>
-                <span className="credits-link-val">
-                  {profile.linkedin || 'Click pencil icon to add LinkedIn'}
-                </span>
-                <ExternalLink size={13} />
-              </a>
-
-              <a
-                href={profile.email ? `mailto:${profile.email}` : '#'}
-                className="credits-link-row"
-              >
-                <span className="credits-link-label">Email</span>
-                <span className="credits-link-val">
-                  {profile.email || 'Click pencil icon to add Email'}
-                </span>
-                <Mail size={13} />
-              </a>
-            </div>
+            <a href={`mailto:${DEVELOPER.email}`} className="dev-tile-val dev-mail-link">
+              <Mail size={11} />
+              <span>{DEVELOPER.email}</span>
+            </a>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

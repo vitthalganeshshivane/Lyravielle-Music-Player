@@ -2424,123 +2424,236 @@ body,
   background: #ff453a;
 }
 
-/* Developer Credits Modal */
-.credits-sheet {
-  width: min(450px, 92vw);
-}
-
-.credits-header-actions {
+/* Sidebar Profile Pill (macOS Tahoe style) */
+.sidebar-profile-pill {
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
-.credits-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.sidebar-profile-pill:hover {
+  background: var(--surface-hover);
+  border-color: var(--card-border);
 }
 
-.credits-identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 10px;
-  background: var(--input-bg);
-  border: 1px solid var(--card-border);
-}
-
-.credits-avatar {
-  width: 44px;
-  height: 44px;
+.profile-pill-avatar {
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: rgba(250, 45, 72, 0.14);
-  color: var(--apple-red);
+  background: linear-gradient(135deg, var(--apple-red), #ff6b81);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.credits-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.credits-role {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 2px;
-}
-
-.credits-links-list {
+.profile-pill-meta {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.credits-link-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: var(--input-bg);
-  border: 1px solid var(--card-border);
-  text-decoration: none;
-  color: var(--text-primary);
-  font-size: 12.5px;
-  transition: background 0.12s ease;
-}
-
-.credits-link-row:hover {
-  background: var(--surface-hover);
-}
-
-.credits-link-label {
-  width: 64px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.credits-link-val {
-  flex: 1;
   min-width: 0;
+}
+
+.profile-pill-name {
+  font-size: 12.5px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.credits-edit-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.profile-pill-sub {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
 }
 
-.credits-field {
+/* Premium Developer Credits Modal */
+.dev-premium-sheet {
+  position: relative;
+  width: min(490px, 92vw);
+  padding: 22px;
+  border-radius: 18px;
+  gap: 14px;
+}
+
+.dev-close-float {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.dev-close-float:hover {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+
+.dev-hero-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dev-monogram {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--apple-red), #a855f7);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 10px 26px -6px rgba(250, 45, 72, 0.55);
+}
+
+.dev-hero-text {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 11.5px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dev-app-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 600;
+  color: var(--apple-red);
+}
+
+.dev-full-name {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.dev-role-line {
+  font-size: 12.5px;
   color: var(--text-secondary);
 }
 
-.credits-field input {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--card-border);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 12.5px;
-  outline: none;
+.dev-loc-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 2px;
 }
 
-.credits-field input:focus {
+.dev-bio {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.dev-stack-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dev-stack-chip {
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dev-links-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dev-link-tile {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  text-decoration: none;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.dev-link-tile:hover {
+  background: var(--surface-hover);
   border-color: var(--apple-red);
+}
+
+.dev-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-tertiary);
+}
+
+.dev-tile-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dev-tile-val {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dev-mail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+
+.dev-copy-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.dev-copy-btn:hover {
+  color: var(--apple-red);
 }
