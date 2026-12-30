@@ -60,6 +60,7 @@ import { CatalogViews } from './components/CatalogViews';
 import { PlaylistView } from './components/PlaylistView';
 import { SettingsView } from './components/SettingsView';
 import { PinsView } from './components/PinsView';
+import { PlaylistsView } from './components/PlaylistsView';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -691,6 +692,7 @@ export function App() {
     artists: 'Artists',
     albums: 'Albums',
     favorites: 'Favorite Songs',
+    playlists: 'All Playlists',
     playlist: activePlaylist?.name || 'Playlist',
     settings: 'Settings',
   };
@@ -893,6 +895,16 @@ export function App() {
               </form>
             )}
 
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'playlists' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('playlists')}
+            >
+              <ListMusic size={15} />
+              <span>All Playlists</span>
+              <span className="sidebar-count">{playlists.length}</span>
+            </button>
+
             {playlists.map((pl) => (
               <button
                 key={pl.id}
@@ -1038,6 +1050,7 @@ export function App() {
             {activeTab === 'home' ? (
               <HomeView
                 tracks={tracks}
+                playlists={playlists}
                 currentTrackId={currentTrackId}
                 isPlaying={isPlaying}
                 favorites={favorites}
@@ -1045,6 +1058,10 @@ export function App() {
                 onPlayTrack={playTrack}
                 onToggleFavorite={toggleFavorite}
                 onTogglePinTrack={togglePinTrack}
+                onOpenPlaylist={(id) => {
+                  setActivePlaylistId(id);
+                  setActiveTab('playlist');
+                }}
                 onNavigate={(tab) => setActiveTab(tab)}
               />
             ) : activeTab === 'lyrics' ? (
@@ -1080,6 +1097,33 @@ export function App() {
                 onUnpin={(pinId) =>
                   setPins((prev) => prev.filter((p) => p.id !== pinId))
                 }
+              />
+            ) : activeTab === 'playlists' ? (
+              <PlaylistsView
+                playlists={playlists}
+                tracks={tracks}
+                pinnedIds={pinnedTargetIds}
+                onOpenPlaylist={(id) => {
+                  setActivePlaylistId(id);
+                  setActiveTab('playlist');
+                }}
+                onPlayPlaylist={(pl) => {
+                  const first = tracks.find((t) => t.id === pl.trackIds[0]);
+                  if (first) playTrack(first);
+                }}
+                onCreatePlaylist={(name) => {
+                  const pl: Playlist = {
+                    id: `pl-${Date.now()}`,
+                    name,
+                    trackIds: [],
+                    createdAt: Date.now(),
+                  };
+                  setPlaylists((prev) => [...prev, pl]);
+                  setActivePlaylistId(pl.id);
+                  setActiveTab('playlist');
+                }}
+                onDeletePlaylist={handleDeletePlaylist}
+                onTogglePinPlaylist={togglePinPlaylist}
               />
             ) : activeTab === 'playlist' && activePlaylist ? (
               <PlaylistView

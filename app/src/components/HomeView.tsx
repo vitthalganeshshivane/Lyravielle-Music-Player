@@ -1,9 +1,10 @@
 import React from 'react';
-import { ChevronRight, Disc3, Heart, Mic2, Pin, Play } from 'lucide-react';
-import type { TrackInfo } from '../types';
+import { ChevronRight, Disc3, Heart, ListMusic, Mic2, Pin, Play } from 'lucide-react';
+import type { Playlist, TrackInfo } from '../types';
 
 interface HomeViewProps {
   tracks: TrackInfo[];
+  playlists: Playlist[];
   currentTrackId: string | null;
   isPlaying: boolean;
   favorites: Set<string>;
@@ -11,11 +12,13 @@ interface HomeViewProps {
   onPlayTrack: (track: TrackInfo) => void;
   onToggleFavorite: (trackId: string) => void;
   onTogglePinTrack: (track: TrackInfo) => void;
-  onNavigate: (tab: 'library' | 'albums' | 'lyrics') => void;
+  onOpenPlaylist: (playlistId: string) => void;
+  onNavigate: (tab: 'library' | 'albums' | 'lyrics' | 'playlists') => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   tracks,
+  playlists,
   currentTrackId,
   isPlaying,
   favorites,
@@ -23,6 +26,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onPlayTrack,
   onToggleFavorite,
   onTogglePinTrack,
+  onOpenPlaylist,
   onNavigate,
 }) => {
   const featured = tracks.slice(0, 3);
@@ -179,6 +183,62 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     >
                       <Heart size={13} fill={isFav ? 'currentColor' : 'none'} />
                     </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Your Playlists Row */}
+      {playlists.length > 0 && (
+        <section className="editorial-section">
+          <button
+            type="button"
+            className="editorial-section-heading"
+            onClick={() => onNavigate('playlists')}
+          >
+            <span>Your Playlists</span>
+            <ChevronRight size={17} />
+          </button>
+
+          <div className="albums-square-grid">
+            {playlists.map((pl) => {
+              const firstTrack = tracks.find((t) => t.id === pl.trackIds[0]);
+              return (
+                <div
+                  key={pl.id}
+                  className="album-square-card"
+                  onClick={() => onOpenPlaylist(pl.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && onOpenPlaylist(pl.id)}
+                >
+                  <div className="album-square-art">
+                    {firstTrack?.coverDataUrl ? (
+                      <img src={firstTrack.coverDataUrl} alt={pl.name} />
+                    ) : (
+                      <div className="album-square-placeholder">
+                        <ListMusic size={34} />
+                      </div>
+                    )}
+                    {firstTrack && (
+                      <div
+                        className="album-play-badge"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlayTrack(firstTrack);
+                        }}
+                      >
+                        <Play size={15} fill="currentColor" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="album-square-title">{pl.name}</div>
+                  <div className="album-square-artist">
+                    {pl.trackIds.length}{' '}
+                    {pl.trackIds.length === 1 ? 'song' : 'songs'}
                   </div>
                 </div>
               );

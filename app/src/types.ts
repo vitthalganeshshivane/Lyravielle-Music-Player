@@ -49,6 +49,7 @@ export type ActiveTab =
   | 'artists'
   | 'albums'
   | 'favorites'
+  | 'playlists'
   | 'playlist'
   | 'settings';
 
