@@ -11,13 +11,17 @@ import {
   Home,
   Library,
   ListMusic,
+  ListPlus,
   Mic2,
   Palette,
   PanelLeft,
   Pause,
+  Pin,
   Play,
+  Plus,
   Repeat,
   Search,
+  Settings,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -26,13 +30,18 @@ import {
   UserRound,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type {
   ActiveTab,
   AppTheme,
   BackgroundThemeMode,
+  DataFolderInfo,
   DownloadProgressEvent,
   LyricStyleMode,
+  PersistedAppData,
+  PinItem,
+  Playlist,
   SortOrder,
   TrackInfo,
 } from './types';
@@ -48,6 +57,8 @@ import { YouTubeImportModal } from './components/YouTubeImportModal';
 import { DownloadProgressPanel } from './components/DownloadProgressPanel';
 import { HomeView } from './components/HomeView';
 import { CatalogViews } from './components/CatalogViews';
+import { PlaylistView } from './components/PlaylistView';
+import { SettingsView } from './components/SettingsView';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -127,6 +138,14 @@ export function App() {
   const [dlComplete, setDlComplete] = useState(false);
   const [isFetchingLyrics, setIsFetchingLyrics] = useState(false);
   const [hoverScrub, setHoverScrub] = useState(false);
+  const [pins, setPins] = useState<PinItem[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [dataInfo, setDataInfo] = useState<DataFolderInfo | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [playlistPickerTrackId, setPlaylistPickerTrackId] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -197,10 +216,48 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    invoke<string>('get_default_music_dir')
-      .then((dir) => loadFolder(dir))
-      .catch((err) => console.error(err));
+    Promise.all([
+      invoke<PersistedAppData>('load_app_data'),
+      invoke<string>('get_default_music_dir'),
+      invoke<DataFolderInfo>('get_data_folder_info'),
+    ])
+      .then(([saved, defaultDir, info]) => {
+        if (saved.theme === 'light' || saved.theme === 'dark' || saved.theme === 'liquid-glass') {
+          setAppTheme(saved.theme);
+        }
+        if (saved.lyricStyle) setLyricStyle(saved.lyricStyle);
+        if (saved.bgTheme) setBgTheme(saved.bgTheme);
+        if (saved.favorites?.length) setFavorites(new Set(saved.favorites));
+        if (saved.pins?.length) setPins(saved.pins);
+        if (saved.playlists?.length) setPlaylists(saved.playlists);
+        setDataInfo(info);
+        setHydrated(true);
+        loadFolder(saved.defaultMusicDir || defaultDir);
+      })
+      .catch((err) => {
+        console.error(err);
+        setHydrated(true);
+      });
   }, [loadFolder]);
+
+  // Persist user data to ~/.lyravielle/config.json
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      invoke('save_app_data', {
+        data: {
+          defaultMusicDir: musicDir || null,
+          theme: appTheme,
+          lyricStyle,
+          bgTheme,
+          favorites: Array.from(favorites),
+          pins,
+          playlists,
+        } satisfies PersistedAppData,
+      }).catch(() => {});
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [appTheme, bgTheme, favorites, hydrated, lyricStyle, musicDir, pins, playlists]);
 
   useEffect(() => {
     const unlistenPromise = listen<DownloadProgressEvent>(
@@ -493,6 +550,135 @@ export function App() {
     }
   };
 
+  const pinnedTargetIds = useMemo(
+    () => new Set(pins.map((p) => p.targetId)),
+    [pins]
+  );
+
+  const togglePinTrack = useCallback((track: TrackInfo) => {
+    setPins((prev) => {
+      const exists = prev.some((p) => p.kind === 'track' && p.targetId === track.id);
+      if (exists) {
+        return prev.filter((p) => !(p.kind === 'track' && p.targetId === track.id));
+      }
+      return [
+        {
+          id: `pin-track-${track.id}`,
+          kind: 'track',
+          targetId: track.id,
+          label: track.title,
+          sublabel: track.artist,
+          coverDataUrl: track.coverDataUrl,
+        },
+        ...prev,
+      ];
+    });
+  }, []);
+
+  const togglePinPlaylist = useCallback((playlist: Playlist) => {
+    setPins((prev) => {
+      const exists = prev.some((p) => p.kind === 'playlist' && p.targetId === playlist.id);
+      if (exists) {
+        return prev.filter((p) => !(p.kind === 'playlist' && p.targetId === playlist.id));
+      }
+      return [
+        {
+          id: `pin-pl-${playlist.id}`,
+          kind: 'playlist',
+          targetId: playlist.id,
+          label: playlist.name,
+          sublabel: `${playlist.trackIds.length} songs`,
+        },
+        ...prev,
+      ];
+    });
+  }, []);
+
+  const handleCreatePlaylist = (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newPlaylistName.trim();
+    if (!name) return;
+    const pl: Playlist = {
+      id: `pl-${Date.now()}`,
+      name,
+      trackIds: [],
+      createdAt: Date.now(),
+    };
+    setPlaylists((prev) => [...prev, pl]);
+    setNewPlaylistName('');
+    setCreatingPlaylist(false);
+    setActivePlaylistId(pl.id);
+    setActiveTab('playlist');
+  };
+
+  const handleAddTrackToPlaylist = useCallback((playlistId: string, trackId: string) => {
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId && !pl.trackIds.includes(trackId)
+          ? { ...pl, trackIds: [...pl.trackIds, trackId] }
+          : pl
+      )
+    );
+    setPlaylistPickerTrackId(null);
+  }, []);
+
+  const handleReorderPlaylist = useCallback(
+    (playlistId: string, fromIdx: number, toIdx: number) => {
+      setPlaylists((prev) =>
+        prev.map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          const next = [...pl.trackIds];
+          const [moved] = next.splice(fromIdx, 1);
+          next.splice(toIdx, 0, moved);
+          return { ...pl, trackIds: next };
+        })
+      );
+    },
+    []
+  );
+
+  const handleRemoveFromPlaylist = useCallback((playlistId: string, trackId: string) => {
+    setPlaylists((prev) =>
+      prev.map((pl) =>
+        pl.id === playlistId
+          ? { ...pl, trackIds: pl.trackIds.filter((id) => id !== trackId) }
+          : pl
+      )
+    );
+  }, []);
+
+  const handleRenamePlaylist = useCallback((playlistId: string, newName: string) => {
+    setPlaylists((prev) =>
+      prev.map((pl) => (pl.id === playlistId ? { ...pl, name: newName } : pl))
+    );
+    setPins((prev) =>
+      prev.map((p) =>
+        p.kind === 'playlist' && p.targetId === playlistId
+          ? { ...p, label: newName }
+          : p
+      )
+    );
+  }, []);
+
+  const handleDeletePlaylist = useCallback(
+    (playlistId: string) => {
+      setPlaylists((prev) => prev.filter((pl) => pl.id !== playlistId));
+      setPins((prev) =>
+        prev.filter((p) => !(p.kind === 'playlist' && p.targetId === playlistId))
+      );
+      if (activePlaylistId === playlistId) {
+        setActivePlaylistId(null);
+        setActiveTab('home');
+      }
+    },
+    [activePlaylistId]
+  );
+
+  const activePlaylist = useMemo(
+    () => playlists.find((p) => p.id === activePlaylistId) || null,
+    [playlists, activePlaylistId]
+  );
+
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const isCurrentFav = currentTrack ? favorites.has(currentTrack.id) : false;
 
@@ -503,6 +689,8 @@ export function App() {
     artists: 'Artists',
     albums: 'Albums',
     favorites: 'Favorite Songs',
+    playlist: activePlaylist?.name || 'Playlist',
+    settings: 'Settings',
   };
 
   return (
@@ -625,6 +813,93 @@ export function App() {
           </div>
 
           <div className="sidebar-section">
+            <div className="sidebar-section-label">Pins</div>
+            {pins.length === 0 ? (
+              <div className="sidebar-empty-hint">Pin songs or playlists</div>
+            ) : (
+              pins.map((pin) => (
+                <div
+                  key={pin.id}
+                  className="sidebar-pin-row"
+                  onClick={() => {
+                    if (pin.kind === 'track') {
+                      const found = tracks.find((t) => t.id === pin.targetId);
+                      if (found) playTrack(found);
+                    } else {
+                      setActivePlaylistId(pin.targetId);
+                      setActiveTab('playlist');
+                    }
+                  }}
+                >
+                  <span className="pin-thumb">
+                    {pin.coverDataUrl ? (
+                      <img src={pin.coverDataUrl} alt={pin.label} />
+                    ) : (
+                      <Pin size={11} />
+                    )}
+                  </span>
+                  <span className="pin-label">{pin.label}</span>
+                  <button
+                    type="button"
+                    className="pin-unpin-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPins((prev) => prev.filter((p) => p.id !== pin.id));
+                    }}
+                    title="Unpin"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="sidebar-section">
+            <div className="sidebar-section-row">
+              <span className="sidebar-section-label">Playlists</span>
+              <button
+                type="button"
+                className="sidebar-add-btn"
+                onClick={() => setCreatingPlaylist((c) => !c)}
+                title="New Playlist"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+
+            {creatingPlaylist && (
+              <form onSubmit={handleCreatePlaylist} className="sidebar-new-pl-form">
+                <input
+                  type="text"
+                  placeholder="Playlist name..."
+                  value={newPlaylistName}
+                  onChange={(e) => setNewPlaylistName(e.target.value)}
+                  autoFocus
+                />
+              </form>
+            )}
+
+            {playlists.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                className={`sidebar-nav-item ${
+                  activeTab === 'playlist' && activePlaylistId === pl.id ? 'is-active' : ''
+                }`}
+                onClick={() => {
+                  setActivePlaylistId(pl.id);
+                  setActiveTab('playlist');
+                }}
+              >
+                <ListMusic size={15} />
+                <span className="nav-ellipsis">{pl.name}</span>
+                <span className="sidebar-count">{pl.trackIds.length}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="sidebar-section">
             <div className="sidebar-section-label">Import</div>
             <button
               type="button"
@@ -648,6 +923,19 @@ export function App() {
           </div>
 
           <div className="sidebar-footer">
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'settings' ? 'is-active' : ''}`}
+              onClick={() => {
+                invoke<DataFolderInfo>('get_data_folder_info')
+                  .then(setDataInfo)
+                  .catch(() => {});
+                setActiveTab('settings');
+              }}
+            >
+              <Settings size={15} />
+              <span>Settings</span>
+            </button>
             <div className="sidebar-folder-pill" title={musicDir}>
               <ListMusic size={12} />
               <span>{musicDir ? musicDir.split(/[\\/]/).pop() : 'No folder'}</span>
@@ -740,8 +1028,10 @@ export function App() {
                 currentTrackId={currentTrackId}
                 isPlaying={isPlaying}
                 favorites={favorites}
+                pinnedIds={pinnedTargetIds}
                 onPlayTrack={playTrack}
                 onToggleFavorite={toggleFavorite}
+                onTogglePinTrack={togglePinTrack}
                 onNavigate={(tab) => setActiveTab(tab)}
               />
             ) : activeTab === 'lyrics' ? (
@@ -761,6 +1051,31 @@ export function App() {
                 onSeek={handleSeek}
                 onFetchOnlineLyrics={handleFetchOnlineLyrics}
                 isFetchingLyrics={isFetchingLyrics}
+              />
+            ) : activeTab === 'playlist' && activePlaylist ? (
+              <PlaylistView
+                playlist={activePlaylist}
+                allTracks={tracks}
+                currentTrackId={currentTrackId}
+                isPlaying={isPlaying}
+                isPinned={pinnedTargetIds.has(activePlaylist.id)}
+                onPlayTrack={playTrack}
+                onReorderTracks={handleReorderPlaylist}
+                onRemoveTrack={handleRemoveFromPlaylist}
+                onAddTrack={handleAddTrackToPlaylist}
+                onRenamePlaylist={handleRenamePlaylist}
+                onDeletePlaylist={handleDeletePlaylist}
+                onTogglePinPlaylist={togglePinPlaylist}
+              />
+            ) : activeTab === 'settings' ? (
+              <SettingsView
+                defaultMusicDir={musicDir}
+                dataInfo={dataInfo}
+                playlistsCount={playlists.length}
+                pinsCount={pins.length}
+                onChooseDefaultFolder={handlePickFolder}
+                onRescanLibrary={() => musicDir && loadFolder(musicDir)}
+                onOpenDataFolder={() => invoke('open_data_folder').catch(() => {})}
               />
             ) : activeTab === 'artists' || activeTab === 'albums' ? (
               <CatalogViews
@@ -841,6 +1156,59 @@ export function App() {
                               )}
                             </span>
                             <span className="row-duration-cell">
+                              <button
+                                type="button"
+                                className={`compact-fav-btn ${
+                                  pinnedTargetIds.has(track.id) ? 'is-fav' : ''
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  togglePinTrack(track);
+                                }}
+                                title="Pin to Sidebar"
+                              >
+                                <Pin size={12} />
+                              </button>
+                              {playlists.length > 0 && (
+                                <div
+                                  className="row-pl-picker-wrap"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    className="compact-fav-btn"
+                                    onClick={() =>
+                                      setPlaylistPickerTrackId((prev) =>
+                                        prev === track.id ? null : track.id
+                                      )
+                                    }
+                                    title="Add to Playlist"
+                                  >
+                                    <ListPlus size={13} />
+                                  </button>
+                                  {playlistPickerTrackId === track.id && (
+                                    <div className="mac-dropdown-menu align-right">
+                                      <div className="mac-dropdown-header">Add to Playlist</div>
+                                      <div className="mac-dropdown-list">
+                                        {playlists.map((pl) => (
+                                          <button
+                                            key={pl.id}
+                                            type="button"
+                                            className="mac-dropdown-item"
+                                            onClick={() =>
+                                              handleAddTrackToPlaylist(pl.id, track.id)
+                                            }
+                                          >
+                                            <span className="mac-dropdown-item-label">
+                                              {pl.name}
+                                            </span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                               <button
                                 type="button"
                                 className={`compact-fav-btn ${isFav ? 'is-fav' : ''}`}

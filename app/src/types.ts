@@ -47,7 +47,41 @@ export type ActiveTab =
   | 'library'
   | 'artists'
   | 'albums'
-  | 'favorites';
+  | 'favorites'
+  | 'playlist'
+  | 'settings';
+
+export interface Playlist {
+  id: string;
+  name: string;
+  trackIds: string[];
+  createdAt: number;
+}
+
+export interface PinItem {
+  id: string;
+  kind: 'track' | 'playlist';
+  targetId: string;
+  label: string;
+  sublabel: string;
+  coverDataUrl?: string;
+}
+
+export interface PersistedAppData {
+  defaultMusicDir?: string | null;
+  theme?: AppTheme | null;
+  lyricStyle?: LyricStyleMode | null;
+  bgTheme?: BackgroundThemeMode | null;
+  favorites: string[];
+  pins: PinItem[];
+  playlists: Playlist[];
+}
+
+export interface DataFolderInfo {
+  dataDir: string;
+  lyricsDir: string;
+  cachedLyricsCount: number;
+}
 
 export interface DownloadProgressEvent {
   stage: string;

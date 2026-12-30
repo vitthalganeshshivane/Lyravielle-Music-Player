@@ -29,6 +29,85 @@ pub struct TrackInfo {
     pub lyrics_format: Option<String>, // "lrc" | "vtt" | "srt" | "plain"
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub track_ids: Vec<String>,
+    pub created_at: u64,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PinItem {
+    pub id: String,
+    pub kind: String, // "track" | "playlist"
+    pub target_id: String,
+    pub label: String,
+    pub sublabel: String,
+    pub cover_data_url: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistedAppData {
+    pub default_music_dir: Option<String>,
+    pub theme: Option<String>,
+    pub lyric_style: Option<String>,
+    pub bg_theme: Option<String>,
+    pub favorites: Vec<String>,
+    pub pins: Vec<PinItem>,
+    pub playlists: Vec<Playlist>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DataFolderInfo {
+    pub data_dir: String,
+    pub lyrics_dir: String,
+    pub cached_lyrics_count: usize,
+}
+
+fn get_lyravielle_dir() -> PathBuf {
+    let base = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let dir = base.join(".lyravielle");
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::create_dir_all(dir.join("lyrics"));
+    dir
+}
+
+fn sanitize_lrc_key(artist: &str, title: &str) -> String {
+    let raw = format!("{artist} - {title}");
+    raw.chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            _ => c,
+        })
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+fn find_cached_lyrics(artist: &str, title: &str) -> (Option<String>, Option<String>) {
+    let key = sanitize_lrc_key(artist, title);
+    if key.is_empty() {
+        return (None, None);
+    }
+    let lrc_path = get_lyravielle_dir().join("lyrics").join(format!("{key}.lrc"));
+    if lrc_path.exists() {
+        if let Ok(content) = fs::read_to_string(&lrc_path) {
+            if !content.trim().is_empty() {
+                return (Some(content), Some("lrc".to_string()));
+            }
+        }
+    }
+    (None, None)
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct LrcLibResponse {
@@ -190,6 +269,15 @@ fn read_track(path: &Path) -> TrackInfo {
         cover_data_url = find_sibling_image(path);
     }
 
+    // Fallback to central ~/.lyravielle/lyrics/ safe cache
+    if lyrics_raw.is_none() {
+        let (cached_raw, cached_fmt) = find_cached_lyrics(&artist, &title);
+        if cached_raw.is_some() {
+            lyrics_raw = cached_raw;
+            lyrics_format = cached_fmt;
+        }
+    }
+
     TrackInfo {
         id: path.to_string_lossy().to_string(),
         path: path.to_string_lossy().to_string(),
@@ -224,7 +312,64 @@ fn collect_audio_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 }
 
 #[tauri::command]
+fn load_app_data() -> PersistedAppData {
+    let cfg_path = get_lyravielle_dir().join("config.json");
+    if let Ok(raw) = fs::read_to_string(&cfg_path) {
+        if let Ok(data) = serde_json::from_str::<PersistedAppData>(&raw) {
+            return data;
+        }
+    }
+    PersistedAppData::default()
+}
+
+#[tauri::command]
+fn save_app_data(data: PersistedAppData) -> Result<(), String> {
+    let cfg_path = get_lyravielle_dir().join("config.json");
+    let json = serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?;
+    fs::write(cfg_path, json).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_data_folder_info() -> DataFolderInfo {
+    let data_dir = get_lyravielle_dir();
+    let lyrics_dir = data_dir.join("lyrics");
+    let cached_lyrics_count = fs::read_dir(&lyrics_dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("lrc"))
+                .count()
+        })
+        .unwrap_or(0);
+
+    DataFolderInfo {
+        data_dir: data_dir.to_string_lossy().to_string(),
+        lyrics_dir: lyrics_dir.to_string_lossy().to_string(),
+        cached_lyrics_count,
+    }
+}
+
+#[tauri::command]
+fn open_data_folder() -> Result<(), String> {
+    let dir = get_lyravielle_dir();
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("explorer")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn get_default_music_dir() -> String {
+    let saved = load_app_data();
+    if let Some(dir) = saved.default_music_dir {
+        if Path::new(&dir).exists() {
+            return dir;
+        }
+    }
     // Check workspace downloads folder first (for dev & immediate demo)
     if let Ok(cwd) = std::env::current_dir() {
         let candidates = [
@@ -296,6 +441,12 @@ async fn fetch_lyrics_online(
     if resp.status().is_success() {
         if let Ok(data) = resp.json::<LrcLibResponse>().await {
             if let Some(synced) = data.synced_lyrics.filter(|s| !s.trim().is_empty()) {
+                // Save to central ~/.lyravielle/lyrics/ safe folder
+                let key = sanitize_lrc_key(&artist, &clean_title);
+                if !key.is_empty() {
+                    let safe_lrc = get_lyravielle_dir().join("lyrics").join(format!("{key}.lrc"));
+                    let _ = fs::write(safe_lrc, &synced);
+                }
                 if let Some(ref tp) = track_path {
                     let p = PathBuf::from(tp);
                     if let (Some(parent), Some(stem)) = (p.parent(), p.file_stem()) {
@@ -579,6 +730,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            load_app_data,
+            save_app_data,
+            get_data_folder_info,
+            open_data_folder,
             get_default_music_dir,
             scan_music_folder,
             fetch_lyrics_online,

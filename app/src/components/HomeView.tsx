@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Disc3, Heart, Mic2, Play } from 'lucide-react';
+import { ChevronRight, Disc3, Heart, Mic2, Pin, Play } from 'lucide-react';
 import type { TrackInfo } from '../types';
 
 interface HomeViewProps {
@@ -7,8 +7,10 @@ interface HomeViewProps {
   currentTrackId: string | null;
   isPlaying: boolean;
   favorites: Set<string>;
+  pinnedIds: Set<string>;
   onPlayTrack: (track: TrackInfo) => void;
   onToggleFavorite: (trackId: string) => void;
+  onTogglePinTrack: (track: TrackInfo) => void;
   onNavigate: (tab: 'library' | 'albums' | 'lyrics') => void;
 }
 
@@ -17,8 +19,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   currentTrackId,
   isPlaying,
   favorites,
+  pinnedIds,
   onPlayTrack,
   onToggleFavorite,
+  onTogglePinTrack,
   onNavigate,
 }) => {
   const featured = tracks.slice(0, 3);
@@ -153,6 +157,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         <Mic2 size={12} />
                       </span>
                     )}
+                    <button
+                      type="button"
+                      className={`compact-fav-btn ${pinnedIds.has(track.id) ? 'is-fav' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onTogglePinTrack(track);
+                      }}
+                      title={pinnedIds.has(track.id) ? 'Unpin' : 'Pin to Sidebar'}
+                    >
+                      <Pin size={12} />
+                    </button>
                     <button
                       type="button"
                       className={`compact-fav-btn ${isFav ? 'is-fav' : ''}`}
