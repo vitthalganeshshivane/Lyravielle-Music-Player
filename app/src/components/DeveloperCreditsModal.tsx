@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import {
   Check,
   Copy,
@@ -18,7 +19,7 @@ interface DeveloperCreditsModalProps {
 const DEVELOPER = {
   fullName: 'Vitthal Ganesh Shivane',
   role: 'Full-Stack Developer · TARS Technologies',
-  location: 'Nagpur, India',
+  location: 'Pimpri-Chinchwad, India',
   bio: 'MERN & Desktop Engineer crafting scalable web platforms, RESTful APIs, and native-feeling desktop software.',
   portfolio: 'https://vitthalganeshshivane.vercel.app',
   github: 'https://github.com/vitthalganeshshivane',
@@ -39,6 +40,12 @@ export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
     navigator.clipboard.writeText(DEVELOPER.email).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  const openUrl = (url: string) => {
+    invoke('open_external_url', { url }).catch(() => {
+      window.open(url, '_blank', 'noopener,noreferrer');
     });
   };
 
@@ -90,45 +97,46 @@ export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
 
         {/* Clean Action Rows */}
         <div className="about-links-box">
-          <a
-            href={DEVELOPER.github}
-            target="_blank"
-            rel="noreferrer"
-            className="about-link-row"
+          <button
+            type="button"
+            onClick={() => openUrl(DEVELOPER.github)}
+            className="about-link-row about-link-btn"
           >
             <span className="about-link-title">GitHub</span>
             <span className="about-link-url">github.com/vitthalganeshshivane</span>
             <ExternalLink size={12} />
-          </a>
+          </button>
 
-          <a
-            href={DEVELOPER.linkedin}
-            target="_blank"
-            rel="noreferrer"
-            className="about-link-row"
+          <button
+            type="button"
+            onClick={() => openUrl(DEVELOPER.linkedin)}
+            className="about-link-row about-link-btn"
           >
             <span className="about-link-title">LinkedIn</span>
             <span className="about-link-url">linkedin.com/in/vitthalganeshshivane</span>
             <ExternalLink size={12} />
-          </a>
+          </button>
 
-          <a
-            href={DEVELOPER.portfolio}
-            target="_blank"
-            rel="noreferrer"
-            className="about-link-row"
+          <button
+            type="button"
+            onClick={() => openUrl(DEVELOPER.portfolio)}
+            className="about-link-row about-link-btn"
           >
             <span className="about-link-title">Portfolio</span>
             <span className="about-link-url">vitthalganeshshivane.vercel.app</span>
             <Globe size={12} />
-          </a>
+          </button>
 
           <div className="about-link-row">
             <span className="about-link-title">Email</span>
-            <a href={`mailto:${DEVELOPER.email}`} className="about-link-url about-mail">
+            <button
+              type="button"
+              onClick={() => openUrl(`mailto:${DEVELOPER.email}`)}
+              className="about-link-url about-mail about-mail-btn"
+            >
               <Mail size={11} />
               <span>{DEVELOPER.email}</span>
-            </a>
+            </button>
             <button
               type="button"
               className="dev-copy-btn"

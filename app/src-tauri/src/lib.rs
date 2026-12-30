@@ -361,6 +361,29 @@ fn get_data_folder_info() -> DataFolderInfo {
 }
 
 #[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
+        return Err("Unsupported URL scheme".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("cmd");
+        cmd.args(["/C", "start", "", &url]);
+        cmd.creation_flags(0x08000000);
+        cmd.spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn open_data_folder() -> Result<(), String> {
     let dir = get_lyravielle_dir();
     #[cfg(target_os = "windows")]
@@ -749,6 +772,7 @@ pub fn run() {
             save_app_data,
             get_data_folder_info,
             open_data_folder,
+            open_external_url,
             get_default_music_dir,
             scan_music_folder,
             fetch_lyrics_online,
