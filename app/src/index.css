@@ -2509,6 +2509,14 @@ body,
   gap: 6px;
 }
 
+.about-app-squircle-img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 22px rgba(250, 45, 72, 0.38));
+  margin-bottom: 2px;
+}
+
 .about-app-squircle {
   width: 58px;
   height: 58px;

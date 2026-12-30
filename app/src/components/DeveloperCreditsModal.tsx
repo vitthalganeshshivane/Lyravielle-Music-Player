@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   Check,
   Copy,
-  Disc3,
   ExternalLink,
   Globe,
   Mail,
@@ -66,9 +65,11 @@ export const DeveloperCreditsModal: React.FC<DeveloperCreditsModalProps> = ({
 
         {/* Centered Apple-style App Emblem */}
         <div className="about-app-header">
-          <div className="about-app-squircle">
-            <Disc3 size={30} strokeWidth={1.8} />
-          </div>
+          <img
+            src="/app-icon.png"
+            alt="Lyravielle Icon"
+            className="about-app-squircle-img"
+          />
           <h2 className="about-app-name">Lyravielle</h2>
           <span className="about-app-version">Version 0.1.0 · macOS Tahoe Edition</span>
         </div>
