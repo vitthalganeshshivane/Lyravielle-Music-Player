@@ -2271,3 +2271,73 @@ body,
   font-size: 11.5px;
   color: var(--text-secondary);
 }
+
+/* Pins Dashboard Grid */
+.pins-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: 20px;
+}
+
+.pin-dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pin-dash-card.is-current .album-square-title {
+  color: var(--apple-red);
+}
+
+.pin-dash-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.pin-dash-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pin-dash-card:hover .album-play-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.pin-dash-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.pin-dash-card:hover .pin-dash-remove {
+  opacity: 1;
+}
+
+.pin-dash-remove:hover {
+  background: #ff453a;
+}

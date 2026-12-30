@@ -59,6 +59,7 @@ import { HomeView } from './components/HomeView';
 import { CatalogViews } from './components/CatalogViews';
 import { PlaylistView } from './components/PlaylistView';
 import { SettingsView } from './components/SettingsView';
+import { PinsView } from './components/PinsView';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -685,6 +686,7 @@ export function App() {
   const pageTitleMap: Record<ActiveTab, string> = {
     home: 'Home',
     lyrics: 'Live Lyrics',
+    pins: 'Pins',
     library: 'Songs',
     artists: 'Artists',
     albums: 'Albums',
@@ -769,6 +771,17 @@ export function App() {
             >
               <Mic2 size={15} />
               <span>Live Lyrics</span>
+            </button>
+            <button
+              type="button"
+              className={`sidebar-nav-item ${activeTab === 'pins' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('pins')}
+            >
+              <Pin size={15} />
+              <span>Pins</span>
+              {pins.length > 0 && (
+                <span className="sidebar-count">{pins.length}</span>
+              )}
             </button>
           </div>
 
@@ -1051,6 +1064,22 @@ export function App() {
                 onSeek={handleSeek}
                 onFetchOnlineLyrics={handleFetchOnlineLyrics}
                 isFetchingLyrics={isFetchingLyrics}
+              />
+            ) : activeTab === 'pins' ? (
+              <PinsView
+                pins={pins}
+                tracks={tracks}
+                playlists={playlists}
+                currentTrackId={currentTrackId}
+                isPlaying={isPlaying}
+                onPlayTrack={playTrack}
+                onOpenPlaylist={(id) => {
+                  setActivePlaylistId(id);
+                  setActiveTab('playlist');
+                }}
+                onUnpin={(pinId) =>
+                  setPins((prev) => prev.filter((p) => p.id !== pinId))
+                }
               />
             ) : activeTab === 'playlist' && activePlaylist ? (
               <PlaylistView

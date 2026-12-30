@@ -44,6 +44,7 @@ export type SortOrder = 'title' | 'artist' | 'duration';
 export type ActiveTab =
   | 'home'
   | 'lyrics'
+  | 'pins'
   | 'library'
   | 'artists'
   | 'albums'
