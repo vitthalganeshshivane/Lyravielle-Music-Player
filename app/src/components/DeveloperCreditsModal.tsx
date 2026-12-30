@@ -20,7 +20,7 @@ const DEVELOPER = {
   fullName: 'Vitthal Ganesh Shivane',
   role: 'Full-Stack Developer · TARS Technologies',
   location: 'Pimpri-Chinchwad, India',
-  bio: 'MERN & Desktop Engineer crafting scalable web platforms, RESTful APIs, and native-feeling desktop software.',
+  bio: 'Full-Stack MERN Developer crafting scalable web platforms, RESTful APIs, and user-centric applications.',
   portfolio: 'https://vitthalganeshshivane.vercel.app',
   github: 'https://github.com/vitthalganeshshivane',
   linkedin: 'https://linkedin.com/in/vitthalganeshshivane',
