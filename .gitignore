@@ -1,0 +1,21 @@
+# Dependencies & Build Artifacts
+node_modules/
+app/node_modules/
+app/dist/
+app/src-tauri/target/
+
+# Downloaded Media (user local library)
+downloads/*.mp3
+downloads/*.webm
+downloads/*.m4a
+downloads/*.png
+downloads/*.webp
+downloads/*.jpg
+downloads/*.info.json
+downloads/*.vtt
+downloads/*.lrc
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
