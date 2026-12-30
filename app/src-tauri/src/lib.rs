@@ -49,6 +49,16 @@ pub struct PinItem {
     pub cover_data_url: Option<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DeveloperProfile {
+    pub full_name: String,
+    pub role: String,
+    pub github: String,
+    pub linkedin: String,
+    pub email: String,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PersistedAppData {
@@ -59,6 +69,7 @@ pub struct PersistedAppData {
     pub favorites: Vec<String>,
     pub pins: Vec<PinItem>,
     pub playlists: Vec<Playlist>,
+    pub developer_profile: Option<DeveloperProfile>,
 }
 
 #[derive(Debug, Serialize, Clone)]

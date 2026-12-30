@@ -9,6 +9,7 @@ import {
   FolderOpen,
   Heart,
   Home,
+  Info,
   Library,
   ListMusic,
   ListPlus,
@@ -37,6 +38,7 @@ import type {
   AppTheme,
   BackgroundThemeMode,
   DataFolderInfo,
+  DeveloperProfile,
   DownloadProgressEvent,
   LyricStyleMode,
   PersistedAppData,
@@ -61,6 +63,7 @@ import { PlaylistView } from './components/PlaylistView';
 import { SettingsView } from './components/SettingsView';
 import { PinsView } from './components/PinsView';
 import { PlaylistsView } from './components/PlaylistsView';
+import { DeveloperCreditsModal } from './components/DeveloperCreditsModal';
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -148,6 +151,14 @@ export function App() {
   const [dataInfo, setDataInfo] = useState<DataFolderInfo | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [playlistPickerTrackId, setPlaylistPickerTrackId] = useState<string | null>(null);
+  const [creditsOpen, setCreditsOpen] = useState(false);
+  const [developerProfile, setDeveloperProfile] = useState<DeveloperProfile>({
+    fullName: 'Creator of Lyravielle',
+    role: 'Full-Stack & Desktop Developer',
+    github: '',
+    linkedin: '',
+    email: '',
+  });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -232,6 +243,7 @@ export function App() {
         if (saved.favorites?.length) setFavorites(new Set(saved.favorites));
         if (saved.pins?.length) setPins(saved.pins);
         if (saved.playlists?.length) setPlaylists(saved.playlists);
+        if (saved.developerProfile) setDeveloperProfile(saved.developerProfile);
         setDataInfo(info);
         setHydrated(true);
         loadFolder(saved.defaultMusicDir || defaultDir);
@@ -255,11 +267,12 @@ export function App() {
           favorites: Array.from(favorites),
           pins,
           playlists,
+          developerProfile,
         } satisfies PersistedAppData,
       }).catch(() => {});
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [appTheme, bgTheme, favorites, hydrated, lyricStyle, musicDir, pins, playlists]);
+  }, [appTheme, bgTheme, developerProfile, favorites, hydrated, lyricStyle, musicDir, pins, playlists]);
 
   useEffect(() => {
     const unlistenPromise = listen<DownloadProgressEvent>(
@@ -961,6 +974,14 @@ export function App() {
               <Settings size={15} />
               <span>Settings</span>
             </button>
+            <button
+              type="button"
+              className="sidebar-nav-item"
+              onClick={() => setCreditsOpen(true)}
+            >
+              <Info size={15} />
+              <span>Developer Credits</span>
+            </button>
             <div className="sidebar-folder-pill" title={musicDir}>
               <ListMusic size={12} />
               <span>{musicDir ? musicDir.split(/[\\/]/).pop() : 'No folder'}</span>
@@ -1487,6 +1508,13 @@ export function App() {
           setDlProgress(null);
           setYtError(null);
         }}
+      />
+
+      <DeveloperCreditsModal
+        isOpen={creditsOpen}
+        profile={developerProfile}
+        onSave={setDeveloperProfile}
+        onClose={() => setCreditsOpen(false)}
       />
     </div>
   );

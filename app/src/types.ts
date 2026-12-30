@@ -69,6 +69,14 @@ export interface PinItem {
   coverDataUrl?: string;
 }
 
+export interface DeveloperProfile {
+  fullName: string;
+  role: string;
+  github: string;
+  linkedin: string;
+  email: string;
+}
+
 export interface PersistedAppData {
   defaultMusicDir?: string | null;
   theme?: AppTheme | null;
@@ -77,6 +85,7 @@ export interface PersistedAppData {
   favorites: string[];
   pins: PinItem[];
   playlists: Playlist[];
+  developerProfile?: DeveloperProfile | null;
 }
 
 export interface DataFolderInfo {
